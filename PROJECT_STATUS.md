@@ -30,3 +30,9 @@ Sync local self-hosted branch with origin/self-hosted (check for uncommitted wor
 
 ## Session log
 - 2026-11-29: Handoff baseline documented. Subsequent agents should append dated, concise implementation/test entries and identify unresolved blockers. Never include credentials or private personal data.
+
+### Phase 0 — 2026-11-29
+- Clean self-hosted at 36e39a7 matched origin (git ls-remote). No existing test suite. node --check app.js and node --check cloud.js passed. Expanded ignore rules for private data and build products.
+- Verified non-root parsa, Ubuntu 24.04.5, 1 CPU, 1.9 GiB RAM, 44 GiB free, Python 3.12.3, SQLite 3.45.1, Git 2.43.0 and Node 24.22.3. uv absent from PATH. No production access or migration.
+- index.html loads the SDK/config and cloud.js exposes ParsaCloud. app.js renders the entry, timeline, detail, draft and content views, and also has simulated sign-in, localStorage and IndexedDB paths. Phase 4 must replace sign-in/session restoration, load, edition/slot, tag, comment, attachment and content operations together. Keep theme.json, styles and existing workflows. Native Phase 1 serves API only.
+- Next: isolated native schema, account provisioning and session API.
