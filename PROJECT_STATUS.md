@@ -14,14 +14,22 @@ Repository: https://github.com/SinanAksoy/parsa-gallery
 - User reports Ubuntu update, non-root parsa account with sudo, Git/Node.js/Codex installation and authentication, repository cloned into ~/projects/parsa-gallery, local self-hosted branch created. Host state has not been independently inspected here.
 - Temporary SSH password authentication was explicitly chosen by user. No credentials are recorded in this repository.
 
-## Completed in this handoff
+## Initial handoff
 Product requirements, architecture decisions, staged acceptance criteria, and agent instructions documented for continuity across ChatGPT models/conversations and Codex sessions.
 
-## Not completed / not verified
-No self-hosted FastAPI code, SQLite migrations, server-side login or media adapter has been implemented or tested as part of this handoff. No remote SSH access has been established for this chat. No production domain, TLS, service, backup/restore, data migration or cutover verified. Existing live GitHub Pages/Supabase deployment remains untouched.
+## Current implementation
+
+Phase 0 repository checks and the Phase 1 API foundation are on `self-hosted`. Commit `c24dac8` records the repository baseline. Commit `4a97e9c` adds the uv-locked FastAPI backend, an Alembic migration on SQLAlchemy/SQLite WAL, default categories and site copy, private account provisioning and authenticated/visitor sessions. No real accounts or photographs were provisioned. The backend serves API routes only. The existing root frontend still uses the legacy adapter or local prototype mode.
+
+## Verification
+
+- `uv sync --locked` and `uv lock --check` resolve the locked environment. `uv run --locked python -m pytest -q` passed all 10 tests on Python 3.12 in the development workspace, using temporary databases. Coverage includes migration replay, owner and email uniqueness, CLI provisioning, both credentialed roles, denied role claims, named visitors, CSRF, input limits, token rotation, revocation, expiration, inactive users, persistence across app instances and login throttling.
+- Ran the actual management migration in a fresh temporary directory, launched Uvicorn on loopback and received HTTP 200 with `{"status":"ok"}` from `/api/health`. Stopped the test server afterwards.
+- Actual Droplet environment, TLS, service installation and live browser integration remain unverified. No production deployment or data migration has taken place.
 
 ## Next action
-Sync local self-hosted branch with origin/self-hosted (check for uncommitted work first, fast-forward only). Launch Codex from repository root, read AGENTS.md and referenced files, inspect environment and source, begin Phase 0 then Phase 1. Build and test locally before changing production configuration. Update this file with factual status after each task.
+
+On the Droplet as `parsa`, inspect `git status --short --branch` in the existing checkout, fast-forward a clean `self-hosted` branch, verify the host environment and repeat the locked tests with disposable data. Then start Phase 2 with the owner-only draft and slot model. The first media/publication gate is rejection at 19 valid slots and atomic publication at 20 with the required 10/5/5 split. Keep the live site available during development.
 
 ## Open decisions
 - Real photo sources and sample_theme.jpg reference; no final theme approval yet.
@@ -31,3 +39,4 @@ Sync local self-hosted branch with origin/self-hosted (check for uncommitted wor
 ## Session log
 - 2026-11-29: Handoff baseline documented. Subsequent agents should append dated, concise implementation/test entries and identify unresolved blockers. Never include credentials or private personal data.
 - 2026-11-29, Phase 0 repository baseline at `36e39a7`. A fresh `self-hosted` checkout matched the remote. No backend or test suite existed. Root `index.html` loads `config.js`, `cloud.js` and `app.js`. `window.ParsaCloud` is the integration point for sessions, gallery reads, editions, photos, comments, tags and content. The alternate local path uses browser storage, IndexedDB and simulated sign-in. In Phase 4 replace these paths with server sessions and per-photo permissions. `node --check` passed for all three scripts. Expanded ignore rules and checked representative private/runtime paths with `git check-ignore`. The isolated development workspace runs Debian 13, Python 3.12 and uv. Actual Droplet OS, disk, RAM, uv and checkout still need a local check there.
+- 2026-11-29: Phase 1 backend and isolated verification completed at `4a97e9c`. Phase 2 and target-host verification are next.
