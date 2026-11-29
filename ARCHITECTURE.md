@@ -66,7 +66,7 @@ Use HTTPS before public authentication, restrict SSH access, eventually replace 
 
 ## Implemented Phase 1 decisions (2026-11-29)
 
-The native entry point is the API-only backend.api:create_app factory. SQLAlchemy Core connections apply numbered SQL migrations under BEGIN IMMEDIATE, tracking the version in SQLite user_version. Initial migration seeds copy from content.json and the three fixed capacities. Migration 002 adds editions and photos. The social tables belong to Phase 3. GALLERY_DATA_DIR selects private external storage.
+The native entry point is the API-only backend.api:create_app factory. SQLAlchemy Core connections apply numbered SQL migrations under BEGIN IMMEDIATE, tracking the version in SQLite user_version. Initial migration seeds copy from content.json and the three fixed capacities. Migration 002 adds editions and photos. Migration 003 adds photo tags, comments and friend attachments. GALLERY_DATA_DIR selects private external storage.
 
 The interactive backend.accounts CLI provisions accounts with hidden password entry. Email normalization is trim plus casefold. Account role and active state are read from users on authenticated requests. Opaque sessions expire after 12 hours. A separate host-only challenge cookie bootstraps CSRF before login. Successful entry rotates the session and CSRF value. Cookies are Secure, HttpOnly, SameSite=Strict with a __Host- prefix. SQLite limits each peer to 10 login attempts and 30 visitor entries per five-minute window. Phase 5 must configure trusted proxy addresses for per-client limits behind Caddy. JSON mutations use the 8 KiB length limit. Media PUTs count actual streamed bytes.
 
@@ -78,6 +78,23 @@ A single upload per application instance is processed at a time. Pillow decodes 
 
 `POST /api/editions/{id}/publish` holds the SQLite writer lock while it verifies all 20 occupied slots and both files' SHA-256 hashes and changes the edition status. `GET /api/gallery` returns published editions newest first and the active draft to the owner. Its category arrays have fixed lengths with null entries for empty draft positions. `GET /media/{key}/{display|thumb}` resolves visibility against the current edition and session.
 
-`PUT /api/photos/{id}/image` preserves the slot and comment setting. A published replacement gets a new photo ID. Phase 3 social rows should reference the photo ID with cascading deletion. Draft replacements retain the ID. `DELETE /api/editions/{id}` cascades to its photos. The frontend must confirm a historical replacement or edition deletion before calling the API in Phase 4.
+`PUT /api/photos/{id}/image` preserves the slot and comment setting. A published replacement gets a new photo ID. Social rows reference the photo ID with cascading deletion. Draft replacements retain the ID. `DELETE /api/editions/{id}` cascades to its photos. The frontend must confirm a historical replacement or edition deletion before calling the API in Phase 4.
 
-Uploads sync both derivatives and their directory before committing the new references. Replacement and deletion reclaim retired files after commit under the SQLite writer lock and only after checking live references. Startup retries cleanup of unreferenced, application-named derivatives. Extend that reference check to friend uploads when introducing their storage.
+Uploads sync both derivatives and their directory before committing the new references. Replacement and deletion reclaim retired files after commit under the SQLite writer lock and only after checking live references. Startup retries cleanup of unreferenced, application-named derivatives. Migration 003's photo_media view includes both gallery slots and friend attachments in this check.
+
+## Implemented Phase 3 API
+
+All mutations require a session and its `X-CSRF-Token`. Gallery reads use one SQLite snapshot for editions, permissions and social records. `GET /api/gallery` includes top-level `permissions.canManageEditions` and `canEditContent`. Each occupied slot includes `permissions` with `canComment`, `canAttach`, `canManageTags`, `canToggleComments` and `canReplaceImage`. These flags describe authorization at read time. The write handlers check the same photo rules again within the write transaction.
+
+| Request | Behavior |
+| --- | --- |
+| POST /api/photos/{id}/tags | Owner adds a Friends tag with JSON name and email. Returns the tag ID. Works on drafts and published photos, including before provisioning a friend. |
+| PUT or DELETE /api/photos/{id}/tags/{tag_id} | Owner updates the name/email pair or removes that tag. Tag changes take effect on the next request and preserve existing contributions. |
+| POST /api/photos/{id}/comments | Accepts JSON text (1–1000 characters after trimming). Returns the comment ID. The server supplies the author from the session. |
+| PATCH /api/photos/{id}/comments-enabled | Owner supplies JSON enabled (boolean) for an Everything else photo. Disabling future comments preserves existing ones. |
+| POST /api/photos/{id}/friend-upload | Accepts raw image bytes under the same limits as slot uploads. Returns display and thumbnail URLs. The database enforces one attachment per photo and authenticated friend. |
+| PATCH /api/content | Owner submits any subset of title, footer, entryOwner, entryFriend, entryVisitor and categories. The categories object maps existing keys to new labels. Changes commit together. |
+
+Photo records include `tags`, `comments` and `friendUploads`. Non-owner tags contain only a display name. Owners also receive the tag ID and private email. Account matching uses the same email normalization as provisioning. A supplementary photo uses the parent photo's publication status for media access. Owner replacement of a published photo or deletion of its edition cascades to tags, comments and attachments. File cleanup checks every surviving gallery and attachment reference.
+
+Eligible comments appear immediately in the development backend. Visitor comments have a separate SQLite limit of 10 accepted comments per peer address per five-minute window, shared across visitor sessions and photos. Trusted-proxy configuration belongs to Phase 5. The owner still needs to choose the production moderation workflow, including whether to review comments before publication and who may hide or remove them.

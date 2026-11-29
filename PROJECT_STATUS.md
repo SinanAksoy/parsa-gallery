@@ -4,18 +4,19 @@ Last handoff: 2026-11-29.
 
 ## Current state
 
-The Droplet's local `self-hosted` branch has passed the Phase 2 backend publication and media gates. The API supports sessions, default content, owner-managed editions and private local media. The root frontend remains the legacy reference. Production deployment, browser integration and data migration are pending.
+The native backend implements Phase 3 social permissions and editable content on top of the verified Phase 2 edition and media lifecycle. The root frontend remains the legacy reference. Production deployment, browser integration and data migration are pending.
 
 The owner selected the Droplet implementation as the shared foundation on 2026-11-29. The local merge preserves the former GitHub tip `fd08689` in history and carries forward the numbered SQL migrations, session API and edition lifecycle from the Droplet. The old GitHub Alembic schema was used only in disposable verification.
 
 ## Next action
 
-Reconciliation commit `54c4277` was verified on GitHub. The public-domain request requires a first installation of the web server and a persistent backend service. The next feature is Phase 3 private photo tags and the tagged-friend permission matrix. Historical replacement and deletion must cascade to the new social rows and reclaim unreferenced attachments. The theme reference belongs in the Phase 4 frontend review.
+The next development phase is Phase 4 frontend integration with the same-origin API and its per-photo permissions. The theme reference belongs in that review. The owner registered the production domain parsa-rahbari.com. The apex and www DNS checks are complete. Keep Caddy, HTTPS/certificate and redirect verification, and public deployment in Phase 5.
 
 ## Open decisions
 - Final gallery photographs and visual approval of the theme during frontend integration.
 - Initial Caddy/systemd deployment, HTTPS verification, backup destination and migration scope.
-- Account provisioning/reset strategy for existing Supabase friends, comment moderation and any desired deviations from working UI assumptions (one upload per tagged photo, one draft, per-photo comment toggle).
+- Production comment moderation needs an owner decision: immediate publication with owner removal, or review before publication? Define who may hide or remove a comment. The development API currently publishes eligible comments immediately.
+- Account provisioning/reset strategy for existing Supabase friends.
 
 ## Session log
 - 2026-11-29: Handoff baseline documented. Subsequent agents should append dated, concise implementation/test entries and identify unresolved blockers. Never include credentials or private personal data.
@@ -56,7 +57,7 @@ The owner supplied `assets_uploaded/background-theme.jpeg` (1600 × 900 JPEG) fo
 - Reconciled the Droplet tip `57c5c53` and the previous GitHub tip `fd08689` with a merge that keeps both histories. Kept the owner-selected Droplet implementation and the additional Git ignore patterns from the GitHub work.
 - Reran both locked suites on disposable data: 18 tests passed on the selected implementation (one TestClient warning), and 10 passed on a separate checkout of the historical GitHub implementation.
 - The GitHub Pages landing document returned HTTP 200 and matched the checked-in reference HTML. Users can inspect that legacy design through Visitor. The native API has no gallery UI yet.
-- The Droplet's HTTPS remote requires GitHub authentication for a push. Fetch succeeded. The push authentication check failed before changing the remote.
+- The initial push required authentication. The reconciled commit `54c4277` was subsequently pushed and verified on GitHub's `self-hosted` branch.
 
 ### Domain and deployment inspection — 2026-11-29
 
@@ -64,3 +65,11 @@ The owner supplied `assets_uploaded/background-theme.jpeg` (1600 × 900 JPEG) fo
 - Inspected listening sockets, installed packages, system and user service units, and project deployment paths. No gallery service or web server was active on the inspected host. The temporary loopback review instance had ended. Neither port 80 nor port 443 had a listener.
 - HTTP and HTTPS requests to both names failed to connect. An OpenSSL probe with the apex hostname received a TCP refusal before TLS. There is no verified public gallery API endpoint or www redirect. The legacy GitHub Pages landing document returned HTTP 200 with trusted TLS.
 - The requested canonical hostname is `parsa-rahbari.com`, with www redirecting to it. Serving that URL requires installing the planned Caddy and a persistent backend service. This shell's noninteractive sudo check requires a password.
+
+### Phase 3 backend acceptance — 2026-11-29
+
+- Implementation commit `373a360` adds migration 003, private owner tag management, category-specific comments, one supplementary image per tagged account per Friends photo, and atomic category-label and interface-copy updates. Gallery responses include server-derived action flags, comments, public tag names and attachment URLs.
+- `uv lock --check` and `uv run --locked python -m pytest -q` passed on the Droplet with disposable databases and media (23 passed, one existing TestClient deprecation warning). Direct API tests covered all four actor cases, cross-category denials, tag changes and email privacy, comment toggles, visitor throttling across sessions, CSRF, copy persistence and invalid uploads.
+- Two synchronized attachment attempts by the same friend on separate app instances yielded one HTTP 201 and one 409. Tested a second tagged friend and a second photo independently. Failed disk writes rolled back. Published replacement and edition deletion cascaded through all three social tables, retired inaccessible media and preserved a shared derivative until its last reference was removed.
+- An isolated populated database created with `54c4277` upgraded from schema revision 2 to 3. Verified the published edition, all 20 prior photo IDs and media URLs, empty social data and SQLite foreign keys after the upgrade.
+- Moderation remains an owner decision before production. The next implementation phase is frontend integration. Public hosting, Caddy and trusted HTTPS verification remain Phase 5.

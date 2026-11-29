@@ -52,5 +52,5 @@ No Supabase, GitHub Pages or external storage dependency in the final runtime. K
 
 ## Working assumptions and open decisions
 - One active draft at a time, one owner, date-only edition identifiers, per-photo comment toggle and per-friend/per-photo upload quota mirror the reviewed prototype. Confirm with the owner if a change is requested.
-- Existing Supabase and browser-local data have not been inventoried. Migrate only actual data the owner wants to preserve. Decide on domain, backup destination, friend account password reset and public comment moderation before final cutover.
+- Existing Supabase and browser-local data have not been inventoried. Migrate only actual data the owner wants to preserve. The owner registered parsa-rahbari.com and the Droplet DNS check is complete. Decide on the backup destination, friend account password reset and public comment moderation before final cutover.
 - Final edition photography and approval of the implemented theme remain open.

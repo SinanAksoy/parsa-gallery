@@ -10,7 +10,7 @@ A minimal photography gallery with dated 20-photo editions, owner-managed conten
 - [ROADMAP.md](ROADMAP.md) — implementation phases and acceptance tests.
 - [PROJECT_STATUS.md](PROJECT_STATUS.md) — actual status, open decisions and the next task.
 
-Read the status file before assuming any functionality has been implemented. The current root frontend is the existing gallery reference; its Supabase adapter remains legacy code until replaced. The native API on this Droplet branch supports account provisioning, sessions, editions and private media.
+Read the status file before assuming any functionality has been implemented. The current root frontend is the existing gallery reference; its Supabase adapter remains legacy code until replaced. The native API on this Droplet branch supports account provisioning, sessions, editions, private media, friend tags and attachments, comments, and owner-edited content.
 
 ## Continue development
 
@@ -40,4 +40,4 @@ Each provisioning command prompts for email, display name and password. For pers
 
 GET /api/health checks database access. GET /api/session returns the current identity (or null) and a CSRF value. Keep the response cookie and pass the value in X-CSRF-Token on every mutation. Send JSON with role, email and password to /api/auth/login, or name to /api/auth/visitor. Each successful entry returns the new CSRF value. POST /api/auth/logout revokes the session. Signed-in clients can read GET /api/content. Session cookies require a secure context. Browser integration is scheduled for Phase 4.
 
-Signed-in clients can read `GET /api/gallery`. The owner can create and resume a draft, upload its slots, publish, replace a historical image and delete an edition. The Phase 2 section of ARCHITECTURE.md documents the request bodies, slot numbering and media limits.
+Signed-in clients can read `GET /api/gallery`. The owner can create and resume a draft, upload its slots, publish, replace a historical image and delete an edition. The Phase 2 section of ARCHITECTURE.md documents the request bodies, slot numbering and media limits. See the Phase 3 section for social routes, private tag fields and the per-photo permissions returned by the gallery API.
