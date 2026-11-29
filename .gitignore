@@ -5,3 +5,19 @@ creds.json
 node_modules/
 .DS_Store
 *.log
+
+# Local Python tooling and private runtime data
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+*.sqlite*
+*.db
+*.db-*
+*.pem
+*.key
+/data/
+/media/
+/uploads/
+/images/
+/backups/
