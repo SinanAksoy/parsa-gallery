@@ -35,3 +35,9 @@ Phase 0 commit: 5cb00ba. Installed uv 0.13.10 in a temporary user directory, res
 
 ### Theme reference — 2026-11-29
 The owner supplied `assets_uploaded/background-theme.jpeg` (1600 × 900 JPEG) for the future main theme. It is a design asset for Phase 4. The current frontend still uses its existing theme.
+
+### Droplet recheck and image processing — 2026-11-29
+
+- Verified DigitalOcean host `parsa`, non-root user `parsa`, Ubuntu 24.04.5 LTS, one CPU, 1.9 GiB RAM, 44 GiB free, Python 3.12.3, SQLite 3.45.1, Git 2.43.0, Node 24.22.3 and temporary user-local uv 0.13.10.
+- Fetch revealed divergent Phase 1 histories from `36e39a7`. The local numbered-SQL foundation at `9e01121` and GitHub's Alembic foundation at `fd08689` use different schema and session contracts. No fast-forward was possible. On the Droplet, `uv run --locked pytest -q` passed all 7 local baseline tests (one TestClient deprecation warning); the same locked run in a disposable archive of the remote tip passed all 10 remote tests.
+- Theme reference committed at `f58f385`. Added bounded image ingestion and WebP derivatives for the edition API. `uv run --locked pytest -q tests/test_images.py` passed 6 tests across JPEG, PNG, WebP and AVIF, orientation and metadata handling, invalid input, dimensions and streamed byte limits.
