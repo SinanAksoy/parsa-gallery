@@ -11,7 +11,7 @@ Phases 0 and 1 are complete on the local self-hosted branch. The native FastAPI 
 Start Phase 2 with draft/slot migrations and owner-only edition operations. Test 19/20 rejection, 20/20 atomic publication, draft and media visibility, and filesystem cleanup using temporary storage.
 
 ## Open decisions
-- Real photo sources and sample_theme.jpg reference; no final theme approval yet.
+- Final gallery photographs and visual approval of the theme during frontend integration.
 - Domain/HTTPS, backup destination and migration scope.
 - Account provisioning/reset strategy for existing Supabase friends, comment moderation and any desired deviations from working UI assumptions (one upload per tagged photo, one draft, per-photo comment toggle).
 
@@ -32,3 +32,6 @@ Phase 0 commit: 5cb00ba. Installed uv 0.13.10 in a temporary user directory, res
 - uv run --locked pytest -q: 7 passed on isolated databases. Verified role/password rejection, visitor privilege denial, CSRF bootstrap/enforcement, cookie flags, hashed session storage, rotation, logout, expiry, independent clients/app instances, bounded payloads and login throttling. Starlette emits one development-only deprecation warning for its httpx TestClient backend.
 - Interactive CLI and real loopback Uvicorn smoke check passed using an ephemeral database: provisioned a test owner, read health/session and logged in with its generated password (HTTP 200). Server stopped. node --check app.js and node --check cloud.js passed. No real data or accounts used.
 - Local commits use per-command Codex attribution because this checkout had no configured Git author. No push or deployment. Next: Phase 2 edition/media schema, lifecycle and publication tests. Browser integration and production proxy/TLS remain later gates.
+
+### Theme reference — 2026-11-29
+The owner supplied `assets_uploaded/background-theme.jpeg` (1600 × 900 JPEG) for the future main theme. It is a design asset for Phase 4. The current frontend still uses its existing theme.

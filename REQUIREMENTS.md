@@ -41,7 +41,7 @@ Friends: tagged friends can comment on their tagged photo and attach one supplem
 - Site title: Parsa's Gallery. No subtitle, filler copy, demo/preview/no-login labels, or distracting decorative text. Functional labels and meaningful errors are allowed.
 - Three-way landing, timeline, category selection, image detail, separate owner edition editor and owner content management.
 - Keep the current dark design with restrained Persian geometric motifs and motion, respecting reduced-motion settings. Preserve responsive desktop/tablet/mobile layouts, especially Safari on iPad.
-- theme.json is the configurable design-token source. sample_theme.jpg is a requested reference but has not been verified in the repository; refine the provisional theme when supplied.
+- theme.json is the configurable design-token source. On 2026-11-29 the owner supplied assets_uploaded/background-theme.jpeg as the reference for the site's future main theme. Use it during the frontend review.
 - Maintain editable category labels and interface copy via an owner-only content editor, persisted centrally. content.json is default configuration, not authoritative shared runtime state. Keep new user-facing copy centralized where practical.
 - Use genuine user-supplied photographs when available; do not fabricate final gallery content. Any test/seed images must be confined to development or explicitly approved.
 
@@ -53,4 +53,4 @@ No Supabase, GitHub Pages or external storage dependency in the final runtime. K
 ## Working assumptions and open decisions
 - One active draft at a time, one owner, date-only edition identifiers, per-photo comment toggle and per-friend/per-photo upload quota mirror the reviewed prototype. Confirm with the owner if a change is requested.
 - Existing Supabase and browser-local data have not been inventoried. Migrate only actual data the owner wants to preserve. Decide on domain, backup destination, friend account password reset and public comment moderation before final cutover.
-- The owner has not provided final photography or a verified theme reference in this repository. No final visual approval is assumed.
+- Final edition photography and approval of the implemented theme remain open.
