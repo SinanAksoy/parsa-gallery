@@ -1,0 +1,65 @@
+# Self-hosted architecture — decision record
+
+## Current decision
+Run the complete application on one DigitalOcean Droplet, hostname parsa. The user selected Basic Regular SSD, 1 vCPU, 2 GB RAM, 50 GB SSD, 2 TB included transfer, displayed as $12/month at purchase. Target OS Ubuntu 24.04 LTS x64. User reports system update, non-root parsa user, Node.js, Git, Codex login and local clone/branch setup completed. These are user-reported, not independently verified by this chat.
+
+Use GitHub as source control, not as production hosting. Keep existing main/GitHub Pages + Supabase as rollback during development.
+
+## Components
+- Native Linux, no Docker initially. uv manages the Python environment and reproducible dependency lock.
+- Caddy terminates HTTPS and reverse-proxies to a loopback-only FastAPI/Uvicorn process. Serve static frontend on the same origin. No public development API port. A registered domain or other validated TLS approach is needed before accepting real credentials; confirm DNS/TLS on target.
+- FastAPI provides REST endpoints for sessions, gallery read/write, photo uploads, comments, tags, owner content and operational health. Reuse root HTML/CSS/JS initially; replace the cloud.js Supabase adapter with a same-origin backend adapter. Preserve the UI contracts or document changes. Remove SDK/CDN/config dependencies from the self-hosted runtime; self-host necessary UI assets where practicable.
+- SQLite using SQLAlchemy 2.x and schema migrations (e.g. Alembic). Enable foreign keys on every connection; use WAL, short transactions, busy timeout. A single Uvicorn worker is appropriate initially. No external PostgreSQL/Redis required.
+- Pillow generates optimized WebP display images and thumbnails; optional original retention is a proposed default, subject to disk usage and privacy. Strip EXIF/location metadata from public derivatives. Validate actual image bytes; reject invalid content and decompression bombs; cap bytes and decoded dimensions; use random server-generated IDs rather than client filenames. Do not expose originals or drafts by default.
+- Argon2id password hashing; no plaintext stored passwords. Server-side opaque sessions in SQLite (store token hashes), expiration/revocation and secure HttpOnly SameSite cookies. Rotate at login; secure cookies for HTTPS. Enforce CSRF for mutations (including upload), rate limits on login and visitor comments, input limits, and role/ownership checks. Visitors get name-only guest sessions. No public registration. Keep account provisioning CLI private; creds.json is optional one-time input, outside the repo with restrictive permissions.
+- Native systemd service with dedicated unprivileged runtime identity. Logs via journald; bounded logs and disk monitoring. Development user parsa is distinct from service identity where practical. Avoid running Codex or app as root.
+
+## Paths (proposed; adapt to repository without unnecessary churn)
+Development: ~/projects/parsa-gallery, self-hosted branch. Keep the original frontend until migration is tested. Proposed eventual layout:
+
+    /opt/parsa-gallery/            # deployed code, not writable by runtime
+      frontend/                   # index.html, app.js, styles.css, theme.json, content.json
+      backend/                    # FastAPI, auth, DB, migrations, routes
+      pyproject.toml
+      uv.lock
+      tests/
+    /var/lib/parsa-gallery/        # persistent, restricted runtime data
+      gallery.db
+      images/originals/
+      images/display/
+      images/thumbs/
+    /etc/parsa-gallery/            # private deployment config / provisioning input
+    /var/backups/parsa-gallery/    # local staging for verified backups
+
+Never mount all of /var/lib as static content. Serve media by ID through access-controlled routing or equivalent: public derivatives only for published photos/attachments, private access for owner drafts. Do not commit persistent data or secrets. Provide placeholders and ignore patterns as needed.
+
+## Data model
+Proposed relational entities:
+- users: unique normalized email, display name, owner/friend role, password hash, active flag; enforce at most one owner.
+- sessions: opaque token hash, role/user or visitor name, expiry; guest sessions do not grant account privileges.
+- categories: stable key, editable title, fixed capacity.
+- site_content: persisted copy/config values.
+- editions: id, unique edition date, draft/published status, timestamps; at most one draft.
+- photos: edition FK, category, slot index, media references, comments enabled; unique (edition, category, slot); enforce bounds.
+- photo_tags: photo FK, private normalized email, display name, optional account relation; unique (photo, email).
+- comments: photo FK, author/user or visitor identity, display name, text, timestamps.
+- friend_uploads: photo FK, friend FK, media reference; unique (photo, friend), server authorization based on matching tag.
+
+Use cascade deletes or equivalent for logical child records. Publication validates completeness atomically, including category capacities. Historical replacement clears dependent records atomically. Media writes must be staged and validated before references become visible; failed transactions clean staged objects and deletions use a safe post-commit cleanup/reconciliation process. Verify referential integrity and avoid path traversal.
+
+## REST contract (proposal, not implemented yet)
+Version or namespace APIs under /api. Keep consistent error responses and HTTP status codes. Possible endpoints:
+- GET /api/health, GET /api/session, POST /api/auth/login, POST /api/auth/visitor, POST /api/auth/logout
+- GET /api/gallery (public published data + authorized per-role fields; draft only for owner)
+- POST /api/editions/draft; PATCH /api/editions/{id}; PUT /api/editions/{id}/slots/{category}/{slot}; POST /api/editions/{id}/publish; DELETE /api/editions/{id}
+- PUT /api/photos/{id}/image; POST/DELETE /api/photos/{id}/tags; POST /api/photos/{id}/comments; PATCH /api/photos/{id}/comments-enabled; POST /api/photos/{id}/friend-upload
+- GET/PATCH /api/content; GET /media/{id}/{variant}
+
+Backend derives roles, IDs and ownership from session, not request claims. Never return private tag emails to visitors or unrelated friends. Use safe output rendering, strict MIME/content validation, no cross-origin credentials by default. Final route details may change to fit implementation; document actual OpenAPI contract.
+
+## Migration and operations
+No automatic migration is assumed. First inventory Supabase data and browser-local editions separately. If useful, export DB rows and referenced storage images with authorized private tooling, verify counts/checksums, import into a staging database and verify role/tag mapping. Do not assume Supabase password hashes are accessible or compatible; provision/reset accounts if necessary. Do not scrape browser storage or delete Supabase data. Keep old site live until explicit approval.
+
+Back up SQLite with its online backup API (not a casual copy of a live WAL database) and referenced media as a consistent set. Use a documented quiesce/snapshot or manifest strategy and an off-Droplet backup destination; test restore. Provider snapshots may complement but do not replace verified recovery. Monitor disk capacity, free space, service health and failed authentication. Keep dependencies/OS updated.
+
+Use HTTPS before public authentication, restrict SSH access, eventually replace root password login with keys after confirming access. Password SSH is the user's temporary setup choice. Do not change SSH/firewall remotely in a way that could lock the user out.
