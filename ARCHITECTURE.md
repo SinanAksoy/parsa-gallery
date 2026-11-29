@@ -47,9 +47,14 @@ Proposed relational entities:
 
 Use cascade deletes or equivalent for logical child records. Publication validates completeness atomically, including category capacities. Historical replacement clears dependent records atomically. Media writes must be staged and validated before references become visible; failed transactions clean staged objects and deletions use a safe post-commit cleanup/reconciliation process. Verify referential integrity and avoid path traversal.
 
-## REST contract (proposal, not implemented yet)
+## Implemented Phase 1 contract
+
+`GET /api/health` verifies the SQLite schema revision. An initial `GET /api/session` returns `{"session":null,"csrfToken":"..."}` and sets a Secure, HttpOnly, host-only cookie. Send the token in `X-CSRF-Token` on each auth POST. `POST /api/auth/login` accepts email, password and expected role. `POST /api/auth/visitor` accepts a name. Both rotate the cookie and return the new CSRF token plus the server-derived session (role and display name). `POST /api/auth/logout` revokes the session, clears the cookie and returns 204. Fetch a fresh session before the next login. These responses use the same origin. No credentials or privileged frontend assets are served by the API.
+
+The current defaults are a 12-hour absolute session lifetime and five login attempts per client address per minute, with a separate allowance for visitor entry. Configure trusted proxy addresses at deployment so the server receives the correct client address. Alembic migrations run explicitly through the management CLI, seed initial settings from `content.json`, and preserve subsequent edits. Account creation uses private interactive prompts.
+
+## Remaining REST contract (proposal)
 Version or namespace APIs under /api. Keep consistent error responses and HTTP status codes. Possible endpoints:
-- GET /api/health, GET /api/session, POST /api/auth/login, POST /api/auth/visitor, POST /api/auth/logout
 - GET /api/gallery (public published data + authorized per-role fields; draft only for owner)
 - POST /api/editions/draft; PATCH /api/editions/{id}; PUT /api/editions/{id}/slots/{category}/{slot}; POST /api/editions/{id}/publish; DELETE /api/editions/{id}
 - PUT /api/photos/{id}/image; POST/DELETE /api/photos/{id}/tags; POST /api/photos/{id}/comments; PATCH /api/photos/{id}/comments-enabled; POST /api/photos/{id}/friend-upload
