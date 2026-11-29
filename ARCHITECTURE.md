@@ -63,3 +63,9 @@ No automatic migration is assumed. First inventory Supabase data and browser-loc
 Back up SQLite with its online backup API (not a casual copy of a live WAL database) and referenced media as a consistent set. Use a documented quiesce/snapshot or manifest strategy and an off-Droplet backup destination; test restore. Provider snapshots may complement but do not replace verified recovery. Monitor disk capacity, free space, service health and failed authentication. Keep dependencies/OS updated.
 
 Use HTTPS before public authentication, restrict SSH access, eventually replace root password login with keys after confirming access. Password SSH is the user's temporary setup choice. Do not change SSH/firewall remotely in a way that could lock the user out.
+
+## Implemented Phase 1 decisions (2026-11-29)
+
+The native entry point is the API-only backend.api:create_app factory. SQLAlchemy Core connections apply numbered SQL migrations under BEGIN IMMEDIATE, tracking the version in SQLite user_version. Initial migration seeds copy from content.json and the three fixed capacities. Later migrations will add edition and social tables. GALLERY_DATA_DIR selects private external storage.
+
+The interactive backend.accounts CLI provisions accounts with hidden password entry. Email normalization is trim plus casefold. Account role and active state are read from users on authenticated requests. Opaque sessions expire after 12 hours. A separate host-only challenge cookie bootstraps CSRF before login. Successful entry rotates the session and CSRF value. Cookies are Secure, HttpOnly, SameSite=Strict with a __Host- prefix. SQLite limits each peer to 10 login attempts and 30 visitor entries per five-minute window. Phase 5 must configure trusted proxy addresses for per-client limits behind Caddy. The current mutation body limit is 8 KiB for length-delimited requests. Media requires its own streaming limits in Phase 2.

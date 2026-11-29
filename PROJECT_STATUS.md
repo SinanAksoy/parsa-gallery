@@ -2,26 +2,13 @@
 
 Last handoff: 2026-11-29.
 
-## Verified in GitHub
-Repository: https://github.com/SinanAksoy/parsa-gallery
-- main contains the existing static gallery (index.html, app.js, styles.css, theme.json, content.json), Supabase adapter cloud.js, public config, Supabase schema and setup docs, and connection-check.html.
-- Existing main README contains historical prototype/setup notes; do not treat its outdated backend status as authoritative for the self-hosted branch.
-- A remote self-hosted branch was created from main for this migration. The current handoff documents belong here. No application changes or production database changes are part of this handoff.
+## Current state
 
-## User-reported status
-- Existing gallery was reviewed: deleting editions and uploading photos worked initially in local mode. Supabase connection was later restored after a pause. Current contents of Supabase and its authentication records are not independently verified.
-- DigitalOcean Droplet selected: 1 vCPU, 2 GB RAM, 50 GB SSD, 2 TB transfer, Regular SSD, hostname parsa.
-- User reports Ubuntu update, non-root parsa account with sudo, Git/Node.js/Codex installation and authentication, repository cloned into ~/projects/parsa-gallery, local self-hosted branch created. Host state has not been independently inspected here.
-- Temporary SSH password authentication was explicitly chosen by user. No credentials are recorded in this repository.
-
-## Completed in this handoff
-Product requirements, architecture decisions, staged acceptance criteria, and agent instructions documented for continuity across ChatGPT models/conversations and Codex sessions.
-
-## Not completed / not verified
-No self-hosted FastAPI code, SQLite migrations, server-side login or media adapter has been implemented or tested as part of this handoff. No remote SSH access has been established for this chat. No production domain, TLS, service, backup/restore, data migration or cutover verified. Existing live GitHub Pages/Supabase deployment remains untouched.
+Phases 0 and 1 are complete on the local self-hosted branch. The native FastAPI runtime serves health, sessions and default content. It uses SQLite and private local account provisioning. The root frontend remains the legacy reference. Production data, deployment, TLS, backups and migration have not been inspected or changed.
 
 ## Next action
-Sync local self-hosted branch with origin/self-hosted (check for uncommitted work first, fast-forward only). Launch Codex from repository root, read AGENTS.md and referenced files, inspect environment and source, begin Phase 0 then Phase 1. Build and test locally before changing production configuration. Update this file with factual status after each task.
+
+Start Phase 2 with draft/slot migrations and owner-only edition operations. Test 19/20 rejection, 20/20 atomic publication, draft and media visibility, and filesystem cleanup using temporary storage.
 
 ## Open decisions
 - Real photo sources and sample_theme.jpg reference; no final theme approval yet.
@@ -39,3 +26,9 @@ Sync local self-hosted branch with origin/self-hosted (check for uncommitted wor
 
 ### Phase 1 foundation — 2026-11-29
 Phase 0 commit: 5cb00ba. Installed uv 0.13.10 in a temporary user directory, resolved uv.lock and synced a project virtual environment. Added the first numbered SQL migration, SQLAlchemy connections with foreign keys, WAL and five-second busy timeout, persistent category/copy defaults, private external storage and interactive account provisioning. No accounts or runtime data created outside isolated tests. .venv/bin/python -m pytest -q: 2 passed, covering reopen/migrate, unique owner/email, Argon2id, seed data and directory restrictions. Next: session API, request protections and direct authorization tests.
+
+### Phase 1 sessions and acceptance — 2026-11-29
+- Foundation commit: 7d27805. Implemented health, session bootstrap, account login, visitor entry, logout, authenticated content reads and reusable owner authorization. Both entry paths use server-issued sessions. Native runtime serves no legacy static files or Supabase adapter.
+- uv run --locked pytest -q: 7 passed on isolated databases. Verified role/password rejection, visitor privilege denial, CSRF bootstrap/enforcement, cookie flags, hashed session storage, rotation, logout, expiry, independent clients/app instances, bounded payloads and login throttling. Starlette emits one development-only deprecation warning for its httpx TestClient backend.
+- Interactive CLI and real loopback Uvicorn smoke check passed using an ephemeral database: provisioned a test owner, read health/session and logged in with its generated password (HTTP 200). Server stopped. node --check app.js and node --check cloud.js passed. No real data or accounts used.
+- Local commits use per-command Codex attribution because this checkout had no configured Git author. No push or deployment. Next: Phase 2 edition/media schema, lifecycle and publication tests. Browser integration and production proxy/TLS remain later gates.
