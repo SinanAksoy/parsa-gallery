@@ -77,3 +77,6 @@ The owner supplied `assets_uploaded/background-theme.jpeg` (1600 × 900 JPEG) fo
 ### Phase 4 public trial authorization — 2026-11-29
 
 The owner approved public trials on the new domain with the legacy site as fallback. The reference JPEG supplies the interface palette and landing artwork. There are no approved edition photographs in the checkout. The first slice uses real same-origin sessions and a persistent, initially empty gallery.
+
+- Visitor slice `6bc8a81` went live behind Caddy with a trusted Let's Encrypt certificate. Fresh Chromium contexts at 1440×900 and 820×1180 verified named entry, the empty timeline, session persistence after refresh and sign-out. HTTPS www redirected to the apex and the public health endpoint returned HTTP 200.
+- The next increment connects the owner editor and content settings. Isolated Chromium checks with generated private fixtures passed for incomplete-draft resume, 10/5/5 uploads, publish, visitor photo detail, and cancel/confirm on replacement and deletion.

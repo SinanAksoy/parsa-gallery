@@ -37,13 +37,16 @@ function entry(){let words=store.content.title.split(/\s+/),last=words.pop()||''
 </main>`}
 function gallery(){let e=edition();return `<div class="shell"><header class="nav"><div class="wordmark">${safe(store.content.title)}</div><div class="nav-right">
   <span class="role-pill">${session.role==='owner'?'Owner':session.role==='friend'?safe(session.name||'Friend'):safe(session.name)}</span>
+  ${store.permissions.canEditContent ? '<button class="btn ghost small" data-action="settings">Content</button>' : ''}
   <button class="icon-button" data-action="logout" aria-label="Sign out" title="Sign out">↗</button>
  </div></header>
  <section class="masthead animate-in"><div><span class="eyebrow">✦ &nbsp; ${String(store.editions.length).padStart(2,'0')} editions</span><h1>${safe(store.content.title)}</h1></div><div class="description">${e?formatDate(e.date):''}</div></section>
  <div class="flourish" aria-hidden="true">✦ ⟡ ✦</div>
  <div class="timeline" role="tablist" aria-label="Gallery timeline">
   ${store.editions.map((ed,i)=>`<button class="date-tab ${e?.id===ed.id?'active':''}" role="tab" aria-selected="${e?.id===ed.id}" data-action="edition" data-id="${ed.id}">${formatDate(ed.date)}</button>`).join('')}
+  ${store.permissions.canManageEditions ? `<button class="btn small" data-action="create">${store.draft ? 'Continue edition · '+draftCount()+'/20' : '+ New edition'}</button>` : ''}
  </div>
+ ${store.permissions.canManageEditions && e ? '<div class="owner-toolbar"><button class="btn danger small" data-action="delete-edition">Delete edition</button></div>' : ''}
  ${e?`<section class="section-top"><div><div class="eyebrow">${formatDate(e.date)}</div><h2>${safe(label(category))}</h2><span class="section-meta">${String(LIMITS[category]).padStart(2,'0')} photographs</span></div>
  <div class="category-menu" role="tablist" aria-label="Categories">${Object.keys(LIMITS).map(c=>`<button role="tab" aria-selected="${c===category}" class="${c===category?'active':''}" data-action="category" data-cat="${c}">${safe(label(c))} <span class="tiny">${LIMITS[c]}</span></button>`).join('')}</div></section>
  <section class="gallery-grid" aria-label="${safe(label(category))}">${e.photos[category].map((p,i)=>`<button class="photo-card" data-action="photo" data-cat="${category}" data-index="${i}" aria-label="Open ${safe(label(category))} photograph ${i+1}">
@@ -59,15 +62,52 @@ function photoModal(){let {edId,cat,index}=modal,p=getPhoto(edId,cat,index);if(!
  ${p.tags.length?`<div class="section-label">In this frame</div><div class="tags">${p.tags.map(t=>`<span class="tag">${safe(t.name)}</span>`).join('')}</div>`:''}
  ${p.friendUploads.length?`<div class="section-label">Shared photographs</div><div class="tags">${p.friendUploads.map(x=>`<a href="${safe(x.src)}" target="_blank" rel="noopener"><img src="${safe(x.src)}" alt="Shared by ${safe(x.name)}" style="width:92px;height:92px;object-fit:cover" /></a>`).join('')}</div>`:''}
  </div><div class="editor-side">
+  ${p.permissions.canReplaceImage ? '<button class="btn ghost small" data-action="edit-photo">Edit photograph</button>' : ''}
   <div class="section-label">Comments · ${p.comments.length}</div>
   <div class="comments-panel">${p.comments.map(c=>`<div class="comment"><strong>${safe(c.name)}</strong><p>${safe(c.text)}</p></div>`).join('')||`<div class="inline-note">No comments yet.</div>`}</div>
  </div></div>`}
 
+function editModal(){let isDraft=modal.draft,p=isDraft?store.draft.photos[modal.cat][modal.index]:getPhoto(modal.edId,modal.cat,modal.index);if(!p)return '';return `<div class="eyebrow">${safe(label(modal.cat))}</div><h2>Edit photograph ${String(modal.index+1).padStart(2,'0')}</h2><div class="editor-layout">
+ <div><img src="${safe(p.src)}" class="editor-preview" alt="Photograph to edit" />
+  <label class="image-uploader" style="display:block;margin-top:12px">Replace photograph<input type="file" id="replace-image" accept="image/jpeg,image/png,image/webp,image/avif" /></label>
+  ${!isDraft?`<p class="inline-note">Replacing this photograph clears its comments, friend photographs and associated tags.</p>`:''}
+ </div></div><div class="modal-actions"><button class="btn" data-action="back-photo">Done ↗</button></div>`}
+function draftCount(){return store.draft?Object.keys(LIMITS).reduce((n,cat)=>n+store.draft.photos[cat].filter(Boolean).length,0):0}
+function newEditionModal(){let d=store.draft,done=draftCount(),dt=d.date;return `<div class="editor-head"><div><div class="eyebrow">Gallery owner</div><h2>New edition</h2></div><button class="btn ghost small" data-action="close">Return to gallery</button></div>
+ <div class="field" style="max-width:240px"><label>Edition date</label><input id="edition-date" aria-label="Edition date" type="date" value="${safe(dt)}" /></div>
+ <div class="queue-head"><div class="eyebrow">${String(done).padStart(2,'0')} / 20 photographs</div><span class="muted tiny">${20-done} remaining</span></div><div class="progress"><div style="width:${done*5}%"></div></div>
+ ${Object.keys(LIMITS).map(cat=>`<section><div class="queue-categories"><h3>${safe(label(cat))}</h3><span class="section-meta">${d.photos[cat].filter(Boolean).length} / ${LIMITS[cat]}</span></div>
+ <div class="queue-grid">${d.photos[cat].map((p,i)=>`<div class="queue-slot">
+  <label title="Upload photograph"><input type="file" accept="image/jpeg,image/png,image/webp,image/avif" aria-label="Upload ${safe(label(cat))} slot ${i+1}" data-draft-cat="${cat}" data-draft-index="${i}" />${p?`<img src="${safe(p.src)}" alt="Uploaded photograph ${i+1}"/>`:`<div class="blank-slot"><span class="plus">+</span><small>${String(i+1).padStart(2,'0')}</small></div>`}</label>
+  ${p?`<button style="position:absolute;bottom:6px;right:6px;padding:6px 7px;font-size:10px" class="btn small" data-action="draft-edit" data-cat="${cat}" data-index="${i}">Edit</button>`:''}
+ </div>`).join('')}</div></section>`).join('')}
+ <div class="queue-footer"><span class="inline-note">Every slot must contain one photograph before the edition can be published.</span><button class="btn" ${done!==20?'disabled':''} data-action="publish">Publish edition ↗</button></div>`}
+function settingsModal(){return `<div class="eyebrow">Gallery owner</div><h2>Content</h2><form id="settings-form">
+ <div class="field"><label>Site title</label><input name="title" required maxlength="80" value="${safe(store.content.title)}" /></div>
+ ${Object.keys(LIMITS).map(c=>`<div class="field"><label>Category · ${safe(LABELS[c])}</label><input name="category_${c}" required maxlength="50" value="${safe(label(c))}" /></div>`).join('')}
+ <div class="field"><label>Footer</label><input name="footer" maxlength="90" value="${safe(store.content.footer)}" /></div>
+ <div class="soft-rule"></div><div class="eyebrow">Entrance labels</div>
+ ${['entryOwner','entryFriend','entryVisitor'].map(c=>`<div class="field"><label>${safe(c.replace('entry',''))}</label><input name="${c}" maxlength="50" required value="${safe(store.content[c])}" /></div>`).join('')}
+ <div class="modal-actions"><button type="button" class="btn ghost" data-action="close">Cancel</button><button class="btn" type="submit">Save changes ↗</button></div></form>`}
+
+function dateModal() {
+  const today = new Date();
+  const day = [today.getFullYear(), String(today.getMonth()+1).padStart(2,'0'), String(today.getDate()).padStart(2,'0')].join('-');
+  return `<h2>New edition</h2><form id="create-form"><div class="field"><label for="new-date">Edition date</label>
+    <input type="date" name="date" id="new-date" value="${day}" required></div>
+    <button class="btn" type="submit">Create draft</button></form>`;
+}
+
+function currentPhoto() {
+  return modal?.draft ? store.draft?.photos[modal.cat]?.[modal.index] : getPhoto(modal?.edId, modal?.cat, modal?.index);
+}
+
 function render() {
   let dialog = '';
   if (modal) {
-    const form = modal.type === 'auth' ? authModal() : photoModal();
-    dialog = `<div class="modal-backdrop"><section class="modal ${modal.type === 'photo' ? 'wide' : ''}" role="dialog" aria-modal="true" aria-label="${safe(modal.type)}">
+    const views = {auth: authModal, photo: photoModal, edit: editModal, create: newEditionModal, settings: settingsModal, date: dateModal};
+    const form = views[modal.type]();
+    dialog = `<div class="modal-backdrop"><section class="modal ${['create', 'photo', 'edit'].includes(modal.type) ? 'wide' : ''}" role="dialog" aria-modal="true" aria-label="${safe(modal.type)}">
       <button class="icon-button modal-close" data-action="close" aria-label="Close">×</button>${form}</section></div>`;
   }
   document.title = store.content.title;
@@ -122,6 +162,37 @@ async function onAction(el) {
       category = 'friends';
       await bootstrap();
       return;
+    case 'settings': if (store.permissions.canEditContent) modal = {type:'settings'}; break;
+    case 'create':
+      if (store.permissions.canManageEditions) modal = {type: store.draft ? 'create' : 'date'};
+      break;
+    case 'edit-photo':
+      if (currentPhoto()?.permissions.canReplaceImage) modal = {...modal, type:'edit'};
+      break;
+    case 'draft-edit':
+      if (store.permissions.canManageEditions) modal = {type:'edit', draft:true, cat:el.dataset.cat, index:Number(el.dataset.index)};
+      break;
+    case 'back-photo': modal = modal.draft ? {type:'create'} : {...modal, type:'photo'}; break;
+    case 'publish': {
+      if (!store.permissions.canManageEditions || draftCount() !== 20) return;
+      const id = store.draft.id;
+      await request(`editions/${id}/publish`, {method:'POST'});
+      modal = null;
+      selected = id;
+      category = 'friends';
+      await refreshGallery();
+      notice('Edition published');
+      break;
+    }
+    case 'delete-edition': {
+      if (!store.permissions.canManageEditions) return;
+      const ed = edition();
+      if (!confirm(`Delete the ${formatDate(ed.date)} edition? All 20 photographs, tags, comments and friend attachments will be removed.`)) return;
+      await request(`editions/${ed.id}`, {method:'DELETE'});
+      await refreshGallery();
+      notice('Edition deleted');
+      break;
+    }
     case 'edition': selected = el.dataset.id; category = 'friends'; break;
     case 'category': category = el.dataset.cat; break;
     case 'photo': modal = {type: 'photo', edId: edition().id, cat: category, index: Number(el.dataset.index)}; break;
@@ -151,6 +222,26 @@ document.addEventListener('submit', event => {
   const form = event.target;
   perform(async () => {
     const data = Object.fromEntries(new FormData(form));
+    if (form.id === 'create-form' && store.permissions.canManageEditions) {
+      await request('editions/draft', {method:'POST', json:{date:data.date}});
+      await refreshGallery();
+      modal = {type:'create'};
+      render();
+      return;
+    }
+    if (form.id === 'settings-form' && store.permissions.canEditContent) {
+      const categories = {};
+      for (const cat of Object.keys(LIMITS)) {
+        categories[cat] = data['category_' + cat];
+        delete data['category_' + cat];
+      }
+      await request('content', {method:'PATCH', json:{...data, categories}});
+      await refreshGallery();
+      modal = null;
+      render();
+      notice('Content saved');
+      return;
+    }
     if (form.id === 'auth-form') {
       const role = form.dataset.role;
       const visitor = role === 'visitor';
@@ -162,6 +253,33 @@ document.addEventListener('submit', event => {
       modal = null;
       render();
     }
+  });
+});
+
+document.addEventListener('change', event => {
+  const input = event.target;
+  perform(async () => {
+    if (input.id === 'edition-date' && store.permissions.canManageEditions) {
+      try {
+        await request(`editions/${store.draft.id}`, {method:'PATCH', json:{date:input.value}});
+      } catch (error) {
+        input.value = store.draft.date;
+        throw error;
+      }
+    } else if (input.type === 'file' && input.files[0]) {
+      const file = input.files[0];
+      input.value = '';
+      if (input.dataset.draftCat && store.permissions.canManageEditions) {
+        const slot = Number(input.dataset.draftIndex) + 1;
+        await request(`editions/${store.draft.id}/slots/${input.dataset.draftCat}/${slot}`, {method:'PUT', file});
+      } else if (input.id === 'replace-image' && currentPhoto()?.permissions.canReplaceImage) {
+        if (!modal.draft && !confirm('Replace this published photograph? Its tags, comments and friend attachments will be removed. The slot will stay in place.')) return;
+        await request(`photos/${currentPhoto().id}/image`, {method:'PUT', file});
+      } else return;
+    } else return;
+    await refreshGallery();
+    render();
+    notice('Saved');
   });
 });
 
