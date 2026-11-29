@@ -4,11 +4,13 @@ Last handoff: 2026-11-29.
 
 ## Current state
 
-Phases 0 and 1 are complete on the local self-hosted branch. The native FastAPI runtime serves health, sessions and default content. It uses SQLite and private local account provisioning. The root frontend remains the legacy reference. Production data, deployment, TLS, backups and migration have not been inspected or changed.
+The Droplet's local `self-hosted` branch has passed the Phase 2 backend publication and media gates. The API supports sessions, default content, owner-managed editions and private local media. The root frontend remains the legacy reference. Production deployment, browser integration and data migration are pending.
+
+The GitHub and Droplet histories diverge at `36e39a7` and implement different Phase 1 schemas and auth contracts. This work builds on local commit `9e01121`. GitHub's independently tested tip was `fd08689` at fetch. Both histories are intact.
 
 ## Next action
 
-Start Phase 2 with draft/slot migrations and owner-only edition operations. Test 19/20 rejection, 20/20 atomic publication, draft and media visibility, and filesystem cleanup using temporary storage.
+Resolve the choice between the two Phase 1 foundations with the owner before publishing a shared branch. Preserve both histories and verify migrations, session behavior and both suites during reconciliation. The next feature is Phase 3 private photo tags and the tagged-friend permission matrix. Historical replacement and deletion must cascade to the new social rows and reclaim unreferenced attachments. The theme reference belongs in the Phase 4 frontend review.
 
 ## Open decisions
 - Final gallery photographs and visual approval of the theme during frontend integration.
@@ -41,3 +43,10 @@ The owner supplied `assets_uploaded/background-theme.jpeg` (1600 × 900 JPEG) fo
 - Verified DigitalOcean host `parsa`, non-root user `parsa`, Ubuntu 24.04.5 LTS, one CPU, 1.9 GiB RAM, 44 GiB free, Python 3.12.3, SQLite 3.45.1, Git 2.43.0, Node 24.22.3 and temporary user-local uv 0.13.10.
 - Fetch revealed divergent Phase 1 histories from `36e39a7`. The local numbered-SQL foundation at `9e01121` and GitHub's Alembic foundation at `fd08689` use different schema and session contracts. No fast-forward was possible. On the Droplet, `uv run --locked pytest -q` passed all 7 local baseline tests (one TestClient deprecation warning); the same locked run in a disposable archive of the remote tip passed all 10 remote tests.
 - Theme reference committed at `f58f385`. Added bounded image ingestion and WebP derivatives for the edition API. `uv run --locked pytest -q tests/test_images.py` passed 6 tests across JPEG, PNG, WebP and AVIF, orientation and metadata handling, invalid input, dimensions and streamed byte limits.
+
+### Phase 2 edition and media gate — 2026-11-29
+
+- Commits `260197c` and `b36b7f9` implement bounded photo derivatives, migration 002, resumable owner drafts, fixed slots, atomic publication, newest-first timeline, authorized media reads, historical replacement and edition deletion. The backend keeps WebP derivatives only. The future theme reference is independent of gallery edition data.
+- `uv sync --locked`, `uv lock --check` and `uv run --locked python -m pytest -q` passed on the Droplet (18 tests, one TestClient deprecation warning). Fresh temporary databases and media directories covered 19/20 rejection, missing/damaged derivatives, 20/20 publication, concurrent publish, session and CSRF boundaries, failed writes, reference cleanup and reopening. `node --check` passed for app.js, cloud.js and config.js.
+- Real loopback Uvicorn checks with generated fixtures verified newest-first ordering of two editions, visitor session and media reads across process restart using temporary HTTPS. A separate run upgraded an isolated database created by the actual `9e01121` code to revision 2, authenticated its existing test owner, published an edition, restarted the process and verified the gallery, thumbnail and SQLite foreign keys. Test servers were stopped.
+- The native frontend connection, destructive-action confirmations against this API and social cascades with real social tables belong to Phases 4 and 3 respectively. No push, production installation, real data migration or cutover occurred.
