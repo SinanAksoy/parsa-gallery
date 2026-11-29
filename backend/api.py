@@ -186,6 +186,13 @@ def create_app(data_dir=None):
         response.delete_cookie(CHALLENGE, **COOKIE)
         return {"session": None}
 
+    @app.get("/api/entry")
+    def entry(request: Request):
+        with request.app.state.engine.connect() as conn:
+            return dict(conn.exec_driver_sql(
+                "SELECT key,value FROM site_content WHERE key IN ('title','entryOwner','entryFriend','entryVisitor')"
+            ).all())
+
     @app.get("/api/content")
     def content(request: Request, person=Depends(require_member)):
         with request.app.state.engine.connect() as conn:

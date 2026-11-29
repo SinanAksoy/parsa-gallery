@@ -1,0 +1,31 @@
+#!/bin/bash
+# One-time host setup. Run with sudo from the checked-out deploy directory.
+set -euo pipefail
+cd -- "$(dirname -- "$0")"
+test "$(id -u)" = 0 || { echo "Run this installer with sudo." >&2; exit 1; }
+if ! dpkg-query -W -f='${db:Status-Status}' caddy 2>/dev/null | grep -qx installed; then
+    apt-get install -y caddy
+fi
+if ! cmp -s Caddyfile /etc/caddy/Caddyfile; then
+    # Only replace the distro default; preserve any locally configured sites.
+    packaged=$(dpkg-query -W -f='${Conffiles}\n' caddy | awk '$1=="/etc/caddy/Caddyfile"{print $2}')
+    actual=$(md5sum /etc/caddy/Caddyfile | cut -d' ' -f1)
+    [[ -n "$packaged" && "$actual" = "$packaged" ]] || {
+        echo "Existing custom Caddyfile: integrate the two gallery site blocks before continuing." >&2
+        exit 1
+    }
+fi
+caddy validate --config "$PWD/Caddyfile" --adapter caddyfile
+getent passwd parsa-gallery >/dev/null || useradd --system --user-group --no-create-home --home-dir /var/lib/parsa-gallery --shell /usr/sbin/nologin parsa-gallery
+install -d -m 0755 /opt/parsa-gallery
+install -d -m 0755 -o parsa -g parsa /opt/parsa-gallery/releases
+install -m 0644 parsa-gallery.service parsa-gallery-release.{service,path} /etc/systemd/system/
+install -m 0644 Caddyfile /etc/caddy/Caddyfile
+systemctl daemon-reload
+systemctl enable --now parsa-gallery.service parsa-gallery-release.path
+if command -v ufw >/dev/null && ufw status | grep -q '^Status: active'; then
+    ufw allow 80/tcp
+    ufw allow 443/tcp
+fi
+systemctl enable --now caddy
+systemctl reload caddy

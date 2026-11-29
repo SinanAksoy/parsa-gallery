@@ -1,0 +1,21 @@
+www.parsa-rahbari.com {
+	redir https://parsa-rahbari.com{uri} permanent
+}
+
+parsa-rahbari.com {
+	encode gzip
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+	}
+	@backend path /api/* /media/*
+	handle @backend {
+		reverse_proxy 127.0.0.1:8766
+	}
+	handle {
+		root * /opt/parsa-gallery/releases/current/public
+		header Cache-Control "no-cache"
+		file_server
+	}
+}

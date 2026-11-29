@@ -1,0 +1,6 @@
+[Unit]
+Description=Restart the gallery API on release activation
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl restart parsa-gallery.service

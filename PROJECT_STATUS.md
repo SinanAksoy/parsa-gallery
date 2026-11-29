@@ -10,7 +10,7 @@ The owner selected the Droplet implementation as the shared foundation on 2026-1
 
 ## Next action
 
-The next development phase is Phase 4 frontend integration with the same-origin API and its per-photo permissions. The theme reference belongs in that review. The owner registered the production domain parsa-rahbari.com. The apex and www DNS checks are complete. Keep Caddy, HTTPS/certificate and redirect verification, and public deployment in Phase 5.
+Phase 4 public trials are authorized. Publish the visitor frontend as soon as verified, followed by owner and friend workflows. Use only owner-approved public photographs. The owner registered the production domain parsa-rahbari.com. The apex and www DNS checks are complete. Bring the Caddy/systemd/HTTPS trial setup into Phase 4. The broader production-readiness and restore checks remain in Phase 5.
 
 ## Open decisions
 - Final gallery photographs and visual approval of the theme during frontend integration.
@@ -73,3 +73,7 @@ The owner supplied `assets_uploaded/background-theme.jpeg` (1600 × 900 JPEG) fo
 - Two synchronized attachment attempts by the same friend on separate app instances yielded one HTTP 201 and one 409. Tested a second tagged friend and a second photo independently. Failed disk writes rolled back. Published replacement and edition deletion cascaded through all three social tables, retired inaccessible media and preserved a shared derivative until its last reference was removed.
 - An isolated populated database created with `54c4277` upgraded from schema revision 2 to 3. Verified the published edition, all 20 prior photo IDs and media URLs, empty social data and SQLite foreign keys after the upgrade.
 - Moderation remains an owner decision before production. The next implementation phase is frontend integration. Public hosting, Caddy and trusted HTTPS verification remain Phase 5.
+
+### Phase 4 public trial authorization — 2026-11-29
+
+The owner approved public trials on the new domain with the legacy site as fallback. The reference JPEG supplies the interface palette and landing artwork. There are no approved edition photographs in the checkout. The first slice uses real same-origin sessions and a persistent, initially empty gallery.

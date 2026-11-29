@@ -1,0 +1,27 @@
+#!/bin/bash
+# Stage one committed revision; the public directory contains only browser assets.
+set -euo pipefail
+cd -- "$(dirname -- "$0")/.."
+[[ $(git branch --show-current) = self-hosted ]] || exit 1
+release_root=/opt/parsa-gallery/releases
+[[ -w "$release_root" ]] || { echo "First run sudo bash deploy/install-trial." >&2; exit 1; }
+revision=$(git rev-parse HEAD)
+target="$release_root/$revision"
+if [[ ! -d "$target" ]]; then
+    umask 022
+    stage=$(mktemp -d "$release_root/.stage.XXXXXXXX")
+    trap 'if [[ -n "${stage:-}" ]]; then rm -r -- "$stage"; fi' EXIT
+    git archive "$revision" backend content.json pyproject.toml uv.lock | tar -x -C "$stage"
+    mkdir "$stage/public"
+    git archive "$revision" index.html styles.css theme.json app.js api.js assets_uploaded/background-theme.jpeg | tar -x -C "$stage/public"
+    "${UV_BIN:-uv}" sync --directory "$stage" --locked --no-dev --no-install-project --python /usr/bin/python3 --link-mode copy
+    chmod 0755 "$stage"
+    mv -T "$stage" "$target"
+    stage=''
+fi
+next=$(mktemp -d "$release_root/.switch.XXXXXXXX")
+ln -s "$revision" "$next/current"
+mv -Tf "$next/current" "$release_root/current"
+rmdir "$next"
+touch "$release_root/activate"
+echo "Activated $revision"

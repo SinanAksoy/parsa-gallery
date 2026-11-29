@@ -27,6 +27,10 @@ Gate: 19/20 publish rejected by API, 20/20 accepted, category constraints hold, 
 - Add meaningful error feedback, visitor comment rate controls and agreed moderation path.
 Gate: full permission matrix in REQUIREMENTS.md passes, with database-level uniqueness/atomicity tests as appropriate.
 
+## Public trial decision — 2026-11-29
+
+The owner authorized incremental public HTTPS trials at parsa-rahbari.com beginning with the first working frontend. Bring Caddy, trusted HTTPS, the systemd runtime, loopback proxy and private persistent storage forward from Phase 5. Publish and verify the visitor slice first, then publish tested owner and friend workflows to the same URL. An empty edition timeline is approved until the owner supplies photographs cleared for public display. The GitHub Pages/Supabase site remains the fallback. Final cutover, real data migration and retirement still require separate approval.
+
 ## Phase 4 — frontend integration and review
 - Wire same-origin REST adapter into existing frontend. Remove Supabase SDK/runtime configuration and local-only mutation fallbacks from self-hosted build.
 - Retain existing visual design, landing, gallery timeline, editor, lightbox, minimal copy, responsive behavior and reduced-motion preferences. Make configuration persistent and centralized.

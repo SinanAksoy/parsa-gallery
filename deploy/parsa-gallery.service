@@ -1,0 +1,24 @@
+[Unit]
+Description=Parsa's Gallery API
+After=network.target
+ConditionPathExists=/opt/parsa-gallery/releases/current/.venv/bin/python
+
+[Service]
+User=parsa-gallery
+Group=parsa-gallery
+WorkingDirectory=/opt/parsa-gallery/releases/current
+Environment=GALLERY_DATA_DIR=/var/lib/parsa-gallery
+Environment=PYTHONDONTWRITEBYTECODE=1
+StateDirectory=parsa-gallery
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/opt/parsa-gallery/releases/current/.venv/bin/python -m uvicorn backend.api:create_app --factory --host 127.0.0.1 --port 8766 --proxy-headers --forwarded-allow-ips=127.0.0.1 --no-access-log
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target
