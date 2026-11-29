@@ -10,41 +10,7 @@ from backend.accounts import provision
 from backend.api import create_app
 from backend import editions
 from backend.images import MAX_BYTES
-
-BASE = "https://gallery.test"
-PASSWORD = "disposable-test-password"
-
-
-def enter(client, role):
-    csrf = client.get("/api/session").json()["csrf"]
-    if role == "visitor":
-        path, body = "visitor", {"name": "Guest"}
-    else:
-        path, body = "login", {"role": role, "email": role + "@example.test", "password": PASSWORD}
-    response = client.post("/api/auth/" + path, json=body, headers={"x-csrf-token": csrf})
-    assert response.status_code == 200
-    client.headers["x-csrf-token"] = response.json()["csrf"]
-
-
-@pytest.fixture
-def owner(tmp_path):
-    with TestClient(create_app(tmp_path), base_url=BASE) as client:
-        provision(client.app.state.engine, "owner", "Owner", "owner@example.test", PASSWORD)
-        enter(client, "owner")
-        yield client
-
-
-@pytest.fixture
-def photograph():
-    out = BytesIO()
-    Image.new("RGB", (60, 40), "purple").save(out, "JPEG")
-    return out.getvalue()
-
-
-def create_draft(owner, day="2026-11-29"):
-    result = owner.post("/api/editions/draft", json={"date": day})
-    assert result.status_code == 201
-    return "/api/editions/" + result.json()["id"]
+from gallery_support import BASE, PASSWORD, create_draft, enter
 
 
 def test_publication_lifecycle(owner, tmp_path, photograph):
@@ -55,7 +21,7 @@ def test_publication_lifecycle(owner, tmp_path, photograph):
     with TestClient(create_app(tmp_path), base_url=BASE) as visitor:
         assert visitor.get("/api/gallery").status_code == 401
         enter(visitor, "visitor")
-        empty = {"editions": [], "draft": None}
+        empty = {"editions": [], "draft": None, "permissions": {"canManageEditions": False, "canEditContent": False}}
         assert visitor.get("/api/gallery").json() == empty
         for cat, capacity in editions.CAPACITIES.items():
             for slot in range(1, capacity + 1):
@@ -125,7 +91,9 @@ def test_restricted_operations(owner, tmp_path, role, photograph):
         assert other.post(ed + "/publish").status_code == 403
         assert other.delete(ed).status_code == 403
         assert other.get(src).status_code == 404
-        assert other.get("/api/gallery").json() == {"draft": None, "editions": []}
+        assert other.get("/api/gallery").json() == {
+            "draft": None, "editions": [], "permissions": {"canManageEditions": False, "canEditContent": False},
+        }
     assert owner.put(put, content=photograph, headers={"x-csrf-token": ""}).status_code == 403
 
 

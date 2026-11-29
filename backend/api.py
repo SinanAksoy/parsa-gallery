@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, field_validator
 from .accounts import AccountInput, clean_name, hash_slots, hasher
 from .db import migrate, open_database
 from .editions import edition_routes, initialize_media
+from .social import social_routes
 
 SESSION = "__Host-gallery-session"
 CHALLENGE = "__Host-gallery-challenge"
@@ -46,7 +47,7 @@ def identity(request: Request):
     if token:
         with request.app.state.engine.connect() as conn:
             row = conn.exec_driver_sql(
-                """SELECT COALESCE(u.role, 'visitor') AS role, COALESCE(u.name, s.visitor_name) AS name
+                """SELECT s.user_id, COALESCE(u.role, 'visitor') AS role, COALESCE(u.name, s.visitor_name) AS name
                    FROM sessions s LEFT JOIN users u ON u.id=s.user_id
                    WHERE s.token_hash=? AND s.expires>? AND (s.user_id IS NULL OR u.active=1)""",
                 (digest(token), int(time.time())),
@@ -68,18 +69,22 @@ def require_owner(person=Depends(require_member)):
     return person
 
 
-def rate_limit(request, action, limit):
+def enforce_limit(conn, request, action, limit):
     now = int(time.time())
     peer = request.client.host if request.client else "unknown"
+    conn.exec_driver_sql("DELETE FROM rate_limits WHERE expires<=?", (now,))
+    count = conn.exec_driver_sql(
+        """INSERT INTO rate_limits VALUES (?,?,1,?)
+           ON CONFLICT(action,client) DO UPDATE SET attempts=attempts+1
+           RETURNING attempts""", (action, peer, now + WINDOW),
+    ).scalar_one()
+    if count > limit:
+        raise HTTPException(429, "Try again later")
+
+
+def rate_limit(request, action, limit):
     with request.app.state.engine.begin() as conn:
-        conn.exec_driver_sql("DELETE FROM rate_limits WHERE expires<=?", (now,))
-        count = conn.exec_driver_sql(
-            """INSERT INTO rate_limits VALUES (?,?,1,?)
-               ON CONFLICT(action,client) DO UPDATE SET attempts=attempts+1
-               RETURNING attempts""", (action, peer, now + WINDOW),
-        ).scalar_one()
-        if count > limit:
-            raise HTTPException(429, "Try again later")
+        enforce_limit(conn, request, action, limit)
 
 
 def start_session(request, response, person, user_id=None):
@@ -117,11 +122,14 @@ def create_app(data_dir=None):
     @app.middleware("http")
     async def protect(request, call_next):
         if request.method not in {"GET", "HEAD", "OPTIONS"}:
-            # Photo PUT handlers count bytes while streaming, including chunked uploads.
+            # Image upload handlers count bytes while streaming, including chunked uploads.
             photo_upload = request.method == "PUT" and re.fullmatch(
                 r"/api/(?:editions/[^/]+/slots/[^/]+/[^/]+|photos/[^/]+/image)", request.url.path,
             )
-            if not photo_upload:
+            friend_upload = request.method == "POST" and re.fullmatch(
+                r"/api/photos/[^/]+/friend-upload", request.url.path,
+            )
+            if not (photo_upload or friend_upload):
                 length = request.headers.get("content-length", "0" if request.method == "DELETE" else "")
                 if not length.isascii() or not length.isdecimal() or len(length) > 6 or int(length) > 8192:
                     return JSONResponse({"detail": "Body length missing or too large"}, status_code=413)
@@ -147,7 +155,8 @@ def create_app(data_dir=None):
                 response.delete_cookie(SESSION, **COOKIE)
             token = request.cookies.get(CHALLENGE) or secrets.token_urlsafe(32)
             response.set_cookie(CHALLENGE, token, max_age=1800, **COOKIE)
-        return {"session": person, "csrf": csrf(token)}
+        public = {"role": person["role"], "name": person["name"]} if person else None
+        return {"session": public, "csrf": csrf(token)}
 
     @app.post("/api/auth/login")
     def login(body: Login, request: Request, response: Response):
@@ -180,9 +189,11 @@ def create_app(data_dir=None):
     @app.get("/api/content")
     def content(request: Request, person=Depends(require_member)):
         with request.app.state.engine.connect() as conn:
+            conn.exec_driver_sql("BEGIN")
             copy = dict(conn.exec_driver_sql("SELECT key,value FROM site_content").all())
             copy["categories"] = dict(conn.exec_driver_sql("SELECT key,title FROM categories").all())
         return copy
 
     app.include_router(edition_routes(require_member, require_owner))
+    app.include_router(social_routes(require_member, require_owner, enforce_limit))
     return app

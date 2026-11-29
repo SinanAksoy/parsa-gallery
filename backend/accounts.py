@@ -15,10 +15,9 @@ hasher = PasswordHasher()
 hash_slots = BoundedSemaphore(2)
 
 
-class AccountInput(BaseModel):
+class PrivateEmail(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
     email: str = Field(max_length=254)
-    password: str = Field(min_length=1, max_length=256, repr=False)
 
     @field_validator("email")
     @classmethod
@@ -27,6 +26,10 @@ class AccountInput(BaseModel):
         if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value):
             raise ValueError("Invalid email")
         return value
+
+
+class AccountInput(PrivateEmail):
+    password: str = Field(min_length=1, max_length=256, repr=False)
 
 
 def clean_name(value):

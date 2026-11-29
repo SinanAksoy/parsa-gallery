@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.exc import IntegrityError
 
 from .images import derivatives, read_upload
+from .photo_access import MEMBERSHIP, add_social_details, permissions
 
 CAPACITIES = {"friends": 10, "interactions": 5, "everything": 5}
 VARIANTS = ("display", "thumb")
@@ -51,7 +52,7 @@ def cleanup(engine, directory, keys=None):
         if keys is None:
             keys = {match[1] for path in directory.iterdir() if (match := MEDIA_NAME.fullmatch(path.name))}
         for key in keys:
-            if conn.exec_driver_sql("SELECT 1 FROM photos WHERE media_key=?", (key,)).first():
+            if conn.exec_driver_sql("SELECT 1 FROM photo_media WHERE media_key=?", (key,)).first():
                 continue
             for variant in VARIANTS:
                 try:
@@ -79,50 +80,14 @@ def ensure_draft(conn, edition_id):
         raise HTTPException(409, "Edition is already published")
 
 
-def save_photo(state, stream, *, edition_id=None, category=None, slot=None, photo_id=None):
+@contextmanager
+def image_write(state, stream):
     encoded = derivatives(stream)
-    checksums = tuple(hashlib.sha256(encoded[v]).digest() for v in VARIANTS)
     fresh = uuid4().hex
     candidates = {fresh}
     try:
         with writer(state.engine) as conn:
-            if photo_id is None:
-                ensure_draft(conn, edition_id)
-                existing = conn.exec_driver_sql(
-                    "SELECT id, media_key FROM photos WHERE edition_id=? AND category=? AND slot=?",
-                    (edition_id, category, slot),
-                ).mappings().first()
-            else:
-                existing = conn.exec_driver_sql(
-                    """SELECT p.*, e.status FROM photos p JOIN editions e ON e.id=p.edition_id
-                       WHERE p.id=?""", (photo_id,),
-                ).mappings().first()
-                if not existing:
-                    raise HTTPException(404, "Photo not found")
-                edition_id, category, slot = existing["edition_id"], existing["category"], existing["slot"]
-
-            comments_enabled = 1
-            if existing:
-                candidates.add(existing["media_key"])
-                if photo_id and existing["status"] == "published":
-                    # Retire this photo identity. Social rows will reference it
-                    # with ON DELETE CASCADE; category, slot and toggle survive.
-                    comments_enabled = existing["comments_enabled"]
-                    conn.exec_driver_sql("DELETE FROM photos WHERE id=?", (photo_id,))
-                    existing = None
-            if existing:
-                saved_id = existing["id"]
-                conn.exec_driver_sql(
-                    "UPDATE photos SET media_key=?, display_sha256=?, thumb_sha256=? WHERE id=?",
-                    (fresh, *checksums, saved_id),
-                )
-            else:
-                saved_id = conn.exec_driver_sql(
-                    """INSERT INTO photos(edition_id, category, slot, media_key, display_sha256, thumb_sha256, comments_enabled)
-                       VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id""",
-                    (edition_id, category, slot, fresh, *checksums, comments_enabled),
-                ).scalar_one()
-
+            yield conn, fresh, encoded, candidates
             for variant, data in encoded.items():
                 with media_path(state.media, fresh, variant).open("xb") as file:
                     file.write(data)
@@ -133,16 +98,59 @@ def save_photo(state, stream, *, edition_id=None, category=None, slot=None, phot
                 os.fsync(directory_fd)
             finally:
                 os.close(directory_fd)
-        return {"id": saved_id}
     finally:
         cleanup(state.engine, state.media, candidates)
 
 
-async def upload(request, **target):
+def save_photo(state, stream, *, edition_id=None, category=None, slot=None, photo_id=None):
+    with image_write(state, stream) as (conn, fresh, encoded, candidates):
+        checksums = tuple(hashlib.sha256(encoded[v]).digest() for v in VARIANTS)
+        if photo_id is None:
+            ensure_draft(conn, edition_id)
+            existing = conn.exec_driver_sql(
+                "SELECT id, media_key FROM photos WHERE edition_id=? AND category=? AND slot=?",
+                (edition_id, category, slot),
+            ).mappings().first()
+        else:
+            existing = conn.exec_driver_sql(
+                """SELECT p.*, e.status FROM photos p JOIN editions e ON e.id=p.edition_id
+                   WHERE p.id=?""", (photo_id,),
+            ).mappings().first()
+            if not existing:
+                raise HTTPException(404, "Photo not found")
+            edition_id, category, slot = existing["edition_id"], existing["category"], existing["slot"]
+
+        comments_enabled = 1
+        if existing:
+            candidates.add(existing["media_key"])
+            if photo_id and existing["status"] == "published":
+                candidates.update(conn.exec_driver_sql(
+                    "SELECT media_key FROM friend_uploads WHERE photo_id=?", (photo_id,),
+                ).scalars())
+                comments_enabled = existing["comments_enabled"]
+                conn.exec_driver_sql("DELETE FROM photos WHERE id=?", (photo_id,))
+                existing = None
+        if existing:
+            saved_id = existing["id"]
+            conn.exec_driver_sql(
+                "UPDATE photos SET media_key=?, display_sha256=?, thumb_sha256=? WHERE id=?",
+                (fresh, *checksums, saved_id),
+            )
+        else:
+            saved_id = conn.exec_driver_sql(
+                """INSERT INTO photos(edition_id, category, slot, media_key, display_sha256, thumb_sha256, comments_enabled)
+                   VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id""",
+                (edition_id, category, slot, fresh, *checksums, comments_enabled),
+            ).scalar_one()
+
+    return {"id": saved_id}
+
+
+async def upload(request, save=save_photo, **target):
     state = request.app.state
     async with state.upload_limit:
         with await read_upload(request) as stream:
-            return await to_thread.run_sync(partial(save_photo, state, stream, **target))
+            return await to_thread.run_sync(partial(save, state, stream, **target))
 
 
 def edition_routes(require_member, require_owner):
@@ -207,8 +215,10 @@ def edition_routes(require_member, require_owner):
     def delete(edition_id: str, request: Request):
         state = request.app.state
         with writer(state.engine) as conn:
-            keys = conn.exec_driver_sql("SELECT media_key FROM photos WHERE edition_id=?",
-                                        (edition_id,)).scalars().all()
+            keys = conn.exec_driver_sql(
+                "SELECT m.media_key FROM photo_media m JOIN photos p ON p.id=m.photo_id WHERE p.edition_id=?",
+                (edition_id,),
+            ).scalars().all()
             if not conn.exec_driver_sql("DELETE FROM editions WHERE id=?", (edition_id,)).rowcount:
                 raise HTTPException(404, "Edition not found")
         cleanup(state.engine, state.media, keys)
@@ -217,10 +227,12 @@ def edition_routes(require_member, require_owner):
     @router.get("/api/gallery")
     def gallery(request: Request, person=Depends(require_member)):
         with request.app.state.engine.connect() as conn:
+            conn.exec_driver_sql("BEGIN")  # Read editions, permissions and social rows from one snapshot.
+            records = {}
             rows = conn.exec_driver_sql(
-                """SELECT e.id, e.edition_date, e.status, p.id AS photo_id, p.category, p.slot,
-                          p.media_key, p.comments_enabled FROM editions e LEFT JOIN photos p ON p.edition_id=e.id
-                   WHERE e.status='published' OR ?='owner' ORDER BY e.edition_date DESC""", (person["role"],),
+                f"""SELECT e.id, e.edition_date, e.status, p.id AS photo_id, p.category, p.slot,
+                          p.media_key, p.comments_enabled, {MEMBERSHIP} FROM editions e LEFT JOIN photos p ON p.edition_id=e.id
+                   WHERE e.status='published' OR :role='owner' ORDER BY e.edition_date DESC""", person,
             ).mappings()
             editions = {}
             draft = None
@@ -233,18 +245,24 @@ def edition_routes(require_member, require_owner):
                         draft = edition
                 if row["photo_id"]:
                     url = "/media/" + row["media_key"]
-                    editions[row["id"]]["photos"][row["category"]][row["slot"] - 1] = {
+                    photo = {
                         "id": row["photo_id"], "src": url + "/display", "thumb": url + "/thumb",
                         "commentsEnabled": bool(row["comments_enabled"]),
+                        "tags": [], "comments": [], "friendUploads": [], "permissions": permissions(row, person),
                     }
-        return {"draft": draft, "editions": [e for e in editions.values() if e["status"] == "published"]}
+                    editions[row["id"]]["photos"][row["category"]][row["slot"] - 1] = photo
+                    records[photo["id"]] = photo
+            add_social_details(conn, records, person)
+        owner = person["role"] == "owner"
+        return {"draft": draft, "editions": [e for e in editions.values() if e["status"] == "published"],
+                "permissions": {"canManageEditions": owner, "canEditContent": owner}}
 
     @router.get("/media/{key}/{variant}")
     def media(key: str, variant: Literal["display", "thumb"], request: Request, person=Depends(require_member)):
         with request.app.state.engine.connect() as conn:
             visible = conn.exec_driver_sql(
-                """SELECT p.media_key FROM photos p JOIN editions e ON p.edition_id=e.id
-                   WHERE p.media_key=? AND (e.status='published' OR ?='owner')""", (key, person["role"]),
+                """SELECT m.media_key FROM photo_media m JOIN photos p ON m.photo_id=p.id
+                   JOIN editions e ON p.edition_id=e.id WHERE m.media_key=? AND (e.status='published' OR ?='owner')""", (key, person["role"]),
             ).scalar()
         if visible:
             try:
