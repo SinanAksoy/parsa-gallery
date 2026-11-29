@@ -1,7 +1,7 @@
 # Self-hosted architecture — decision record
 
 ## Current decision
-Run the complete application on one DigitalOcean Droplet, hostname parsa. The user selected Basic Regular SSD, 1 vCPU, 2 GB RAM, 50 GB SSD, 2 TB included transfer, displayed as $12/month at purchase. Target OS Ubuntu 24.04 LTS x64. User reports system update, non-root parsa user, Node.js, Git, Codex login and local clone/branch setup completed. These are user-reported, not independently verified by this chat.
+Run the complete application on one DigitalOcean Droplet, hostname parsa. The user selected Basic Regular SSD, 1 vCPU, 2 GB RAM, 50 GB SSD, 2 TB included transfer, displayed as $12/month at purchase. Target OS Ubuntu 24.04 LTS x64. User reports system update, non-root parsa user, Node.js, Git, Codex login and local clone/branch setup completed. The 2026-11-29 Droplet session verified the host, user and toolchain (see PROJECT_STATUS.md).
 
 Use GitHub as source control, not as production hosting. Keep existing main/GitHub Pages + Supabase as rollback during development.
 
@@ -47,7 +47,7 @@ Proposed relational entities:
 
 Use cascade deletes or equivalent for logical child records. Publication validates completeness atomically, including category capacities. Historical replacement clears dependent records atomically. Media writes must be staged and validated before references become visible; failed transactions clean staged objects and deletions use a safe post-commit cleanup/reconciliation process. Verify referential integrity and avoid path traversal.
 
-## REST contract (proposal, not implemented yet)
+## REST contract outline (implemented routes detailed below)
 Version or namespace APIs under /api. Keep consistent error responses and HTTP status codes. Possible endpoints:
 - GET /api/health, GET /api/session, POST /api/auth/login, POST /api/auth/visitor, POST /api/auth/logout
 - GET /api/gallery (public published data + authorized per-role fields; draft only for owner)
@@ -66,6 +66,18 @@ Use HTTPS before public authentication, restrict SSH access, eventually replace 
 
 ## Implemented Phase 1 decisions (2026-11-29)
 
-The native entry point is the API-only backend.api:create_app factory. SQLAlchemy Core connections apply numbered SQL migrations under BEGIN IMMEDIATE, tracking the version in SQLite user_version. Initial migration seeds copy from content.json and the three fixed capacities. Later migrations will add edition and social tables. GALLERY_DATA_DIR selects private external storage.
+The native entry point is the API-only backend.api:create_app factory. SQLAlchemy Core connections apply numbered SQL migrations under BEGIN IMMEDIATE, tracking the version in SQLite user_version. Initial migration seeds copy from content.json and the three fixed capacities. Migration 002 adds editions and photos. The social tables belong to Phase 3. GALLERY_DATA_DIR selects private external storage.
 
-The interactive backend.accounts CLI provisions accounts with hidden password entry. Email normalization is trim plus casefold. Account role and active state are read from users on authenticated requests. Opaque sessions expire after 12 hours. A separate host-only challenge cookie bootstraps CSRF before login. Successful entry rotates the session and CSRF value. Cookies are Secure, HttpOnly, SameSite=Strict with a __Host- prefix. SQLite limits each peer to 10 login attempts and 30 visitor entries per five-minute window. Phase 5 must configure trusted proxy addresses for per-client limits behind Caddy. The current mutation body limit is 8 KiB for length-delimited requests. Media requires its own streaming limits in Phase 2.
+The interactive backend.accounts CLI provisions accounts with hidden password entry. Email normalization is trim plus casefold. Account role and active state are read from users on authenticated requests. Opaque sessions expire after 12 hours. A separate host-only challenge cookie bootstraps CSRF before login. Successful entry rotates the session and CSRF value. Cookies are Secure, HttpOnly, SameSite=Strict with a __Host- prefix. SQLite limits each peer to 10 login attempts and 30 visitor entries per five-minute window. Phase 5 must configure trusted proxy addresses for per-client limits behind Caddy. JSON mutations use the 8 KiB length limit. Media PUTs count actual streamed bytes.
+
+## Implemented Phase 2 decisions (2026-11-29, Droplet branch)
+
+The owner creates a draft with `POST /api/editions/draft` and changes its date with `PATCH /api/editions/{id}`. Both take a JSON `date` in YYYY-MM-DD format. SQLite enforces a unique date, a single active draft and one photo per valid category/slot. `PUT /api/editions/{id}/slots/{category}/{slot}` takes the raw photograph as the request body, with one-based slots and the existing 10/5/5 capacities. Every mutation requires the session CSRF header and owner authorization.
+
+A single upload per application instance is processed at a time. Pillow decodes still JPEG, PNG, WebP and AVIF images with limits of 18 MiB, 32 million pixels and 16,384 pixels per side. The backend applies orientation and stores only metadata-free WebP display and thumbnail files (maximum edges 2048 and 384) under the private data directory. Clients receive media URLs keyed by random IDs.
+
+`POST /api/editions/{id}/publish` holds the SQLite writer lock while it verifies all 20 occupied slots and both files' SHA-256 hashes and changes the edition status. `GET /api/gallery` returns published editions newest first and the active draft to the owner. Its category arrays have fixed lengths with null entries for empty draft positions. `GET /media/{key}/{display|thumb}` resolves visibility against the current edition and session.
+
+`PUT /api/photos/{id}/image` preserves the slot and comment setting. A published replacement gets a new photo ID. Phase 3 social rows should reference the photo ID with cascading deletion. Draft replacements retain the ID. `DELETE /api/editions/{id}` cascades to its photos. The frontend must confirm a historical replacement or edition deletion before calling the API in Phase 4.
+
+Uploads sync both derivatives and their directory before committing the new references. Replacement and deletion reclaim retired files after commit under the SQLite writer lock and only after checking live references. Startup retries cleanup of unreferenced, application-named derivatives. Extend that reference check to friend uploads when introducing their storage.

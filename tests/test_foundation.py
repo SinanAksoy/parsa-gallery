@@ -18,7 +18,7 @@ def test_foundation(tmp_path):
     engine = open_database(tmp_path)
     migrate(engine)
     with engine.connect() as conn:
-        assert conn.exec_driver_sql("PRAGMA user_version").scalar() == 1
+        assert conn.exec_driver_sql("PRAGMA user_version").scalar() == 2
         assert conn.exec_driver_sql("PRAGMA journal_mode").scalar() == "wal"
         assert conn.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
         email, encoded = conn.exec_driver_sql("SELECT email,password_hash FROM users").one()

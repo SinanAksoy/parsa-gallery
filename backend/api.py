@@ -1,5 +1,6 @@
 """Same-origin API. Start with uvicorn backend.api:create_app --factory."""
 import hashlib
+import re
 import secrets
 import time
 from contextlib import asynccontextmanager
@@ -13,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, field_validator
 
 from .accounts import AccountInput, clean_name, hash_slots, hasher
 from .db import migrate, open_database
+from .editions import edition_routes, initialize_media
 
 SESSION = "__Host-gallery-session"
 CHALLENGE = "__Host-gallery-challenge"
@@ -100,6 +102,7 @@ def create_app(data_dir=None):
         try:
             migrate(engine)
             app.state.engine = engine
+            initialize_media(app)
             app.state.dummy_hash = hasher.hash(secrets.token_urlsafe(32))
             yield
         finally:
@@ -114,11 +117,14 @@ def create_app(data_dir=None):
     @app.middleware("http")
     async def protect(request, call_next):
         if request.method not in {"GET", "HEAD", "OPTIONS"}:
-            # This API accepts small, length-delimited JSON requests. Media routes
-            # will need a separate streaming byte limit in Phase 2.
-            length = request.headers.get("content-length", "")
-            if not length.isascii() or not length.isdecimal() or len(length) > 6 or int(length) > 8192:
-                return JSONResponse({"detail": "Body length missing or too large"}, status_code=413)
+            # Photo PUT handlers count bytes while streaming, including chunked uploads.
+            photo_upload = request.method == "PUT" and re.fullmatch(
+                r"/api/(?:editions/[^/]+/slots/[^/]+/[^/]+|photos/[^/]+/image)", request.url.path,
+            )
+            if not photo_upload:
+                length = request.headers.get("content-length", "0" if request.method == "DELETE" else "")
+                if not length.isascii() or not length.isdecimal() or len(length) > 6 or int(length) > 8192:
+                    return JSONResponse({"detail": "Body length missing or too large"}, status_code=413)
             cookie = request.cookies.get(SESSION) or request.cookies.get(CHALLENGE)
             provided = request.headers.get("x-csrf-token", "")
             if not cookie or not provided.isascii() or not secrets.compare_digest(csrf(cookie), provided):
@@ -178,4 +184,5 @@ def create_app(data_dir=None):
             copy["categories"] = dict(conn.exec_driver_sql("SELECT key,title FROM categories").all())
         return copy
 
+    app.include_router(edition_routes(require_member, require_owner))
     return app
