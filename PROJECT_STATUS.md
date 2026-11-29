@@ -6,11 +6,11 @@ Last handoff: 2026-11-29.
 
 The Droplet's local `self-hosted` branch has passed the Phase 2 backend publication and media gates. The API supports sessions, default content, owner-managed editions and private local media. The root frontend remains the legacy reference. Production deployment, browser integration and data migration are pending.
 
-The GitHub and Droplet histories diverge at `36e39a7` and implement different Phase 1 schemas and auth contracts. This work builds on local commit `9e01121`. GitHub's independently tested tip was `fd08689` at fetch. Both histories are intact.
+The owner selected the Droplet implementation as the shared foundation on 2026-11-29. The local merge preserves the former GitHub tip `fd08689` in history and carries forward the numbered SQL migrations, session API and edition lifecycle from the Droplet. The old GitHub Alembic schema was used only in disposable verification.
 
 ## Next action
 
-Resolve the choice between the two Phase 1 foundations with the owner before publishing a shared branch. Preserve both histories and verify migrations, session behavior and both suites during reconciliation. The next feature is Phase 3 private photo tags and the tagged-friend permission matrix. Historical replacement and deletion must cascade to the new social rows and reclaim unreferenced attachments. The theme reference belongs in the Phase 4 frontend review.
+Publish the reconciled `self-hosted` branch with a regular authenticated push. The next feature is Phase 3 private photo tags and the tagged-friend permission matrix. Historical replacement and deletion must cascade to the new social rows and reclaim unreferenced attachments. The theme reference belongs in the Phase 4 frontend review.
 
 ## Open decisions
 - Final gallery photographs and visual approval of the theme during frontend integration.
@@ -50,3 +50,10 @@ The owner supplied `assets_uploaded/background-theme.jpeg` (1600 × 900 JPEG) fo
 - `uv sync --locked`, `uv lock --check` and `uv run --locked python -m pytest -q` passed on the Droplet (18 tests, one TestClient deprecation warning). Fresh temporary databases and media directories covered 19/20 rejection, missing/damaged derivatives, 20/20 publication, concurrent publish, session and CSRF boundaries, failed writes, reference cleanup and reopening. `node --check` passed for app.js, cloud.js and config.js.
 - Real loopback Uvicorn checks with generated fixtures verified newest-first ordering of two editions, visitor session and media reads across process restart using temporary HTTPS. A separate run upgraded an isolated database created by the actual `9e01121` code to revision 2, authenticated its existing test owner, published an edition, restarted the process and verified the gallery, thumbnail and SQLite foreign keys. Test servers were stopped.
 - The native frontend connection, destructive-action confirmations against this API and social cascades with real social tables belong to Phases 4 and 3 respectively. No push, production installation, real data migration or cutover occurred.
+
+### Branch reconciliation and visual check — 2026-11-29
+
+- Reconciled the Droplet tip `57c5c53` and the previous GitHub tip `fd08689` with a merge that keeps both histories. Kept the owner-selected Droplet implementation and the additional Git ignore patterns from the GitHub work.
+- Reran both locked suites on disposable data: 18 tests passed on the selected implementation (one TestClient warning), and 10 passed on a separate checkout of the historical GitHub implementation.
+- The GitHub Pages landing document returned HTTP 200 and matched the checked-in reference HTML. Users can inspect that legacy design through Visitor. The native API has no gallery UI yet.
+- The Droplet's HTTPS remote requires GitHub authentication for a push. Fetch succeeded. The push authentication check failed before changing the remote.
