@@ -38,6 +38,32 @@ async function fits(page) {
   const dialog = page.getByRole('dialog');
   if (await dialog.count()) assert(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'dialog width');
 }
+async function checkScrollingArt(page, mobile) {
+  const prior = page.viewportSize();
+  const tile = mobile ? 876 : 941;
+  await page.setViewportSize({width:mobile ? 449 : 1672, height:850});
+  const style = await page.evaluate(() => {
+    const css = getComputedStyle(document.body);
+    return [css.backgroundImage, css.backgroundRepeat, css.backgroundSize, css.backgroundAttachment];
+  });
+  assert(style[0].includes(mobile ? 'crimson-scroll-mobile.webp' : 'crimson-scroll-desktop.webp'));
+  assert.deepEqual(style.slice(1), ['repeat-y', '100% auto', 'scroll']);
+  // Extend only the disposable page so both viewports span two complete tiles.
+  await page.evaluate(tile => {
+    document.body.style.minHeight = (innerHeight+2*tile)+'px';
+    document.documentElement.style.scrollBehavior = 'auto';
+  }, tile);
+  const sample = async y => {
+    await page.evaluate(y=>scrollTo(0,y), y);
+    await page.waitForFunction(y=>scrollY===y,y);
+    return page.screenshot({clip:{x:2,y:100,width:24,height:160},animations:'disabled'});
+  };
+  const top = await sample(0);
+  assert(!top.equals(await sample(Math.floor(tile/3))), 'artwork moves with vertical scrolling');
+  assert(top.equals(await sample(tile)), 'artwork repeats after one proportionally scaled tile');
+  await page.evaluate(()=>{scrollTo(0,0); document.body.style.minHeight=''; document.documentElement.style.scrollBehavior='';});
+  await page.setViewportSize(prior);
+}
 async function confirmAction(page, accept, action) {
   const dialog = page.waitForEvent('dialog').then(async d => {
     assert.match(d.message(), /tags/i);
@@ -50,6 +76,7 @@ async function confirmAction(page, accept, action) {
 }
 try {
   const owner = await open({width:1440,height:900});
+  await checkScrollingArt(owner,false);
   await signIn(owner, 'owner');
   await owner.getByRole('button', {name:'Content',exact:true}).click();
   await owner.locator('[name=category_friends]').fill('Portraits');
@@ -72,6 +99,7 @@ try {
   await owner.getByRole('button',{name:'Publish edition'}).click();
   await owner.getByRole('heading',{name:'Portraits'}).waitFor();
   const visitor = await open({width:820,height:1180});
+  await checkScrollingArt(visitor,true);
   await signIn(visitor,'visitor');
   await visitor.getByRole('button',{name:'Open Portraits photograph 1',exact:true}).click();
   await visitor.getByRole('heading',{name:'Photograph 01'}).waitFor();

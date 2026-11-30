@@ -41,7 +41,7 @@ Friends: tagged friends can comment on their tagged photo and attach one supplem
 - Site title: Parsa's Gallery. No subtitle, filler copy, demo/preview/no-login labels, or distracting decorative text. Functional labels and meaningful errors are allowed.
 - Three-way landing, timeline, category selection, image detail, separate owner edition editor and owner content management.
 - Keep the current dark design with restrained Persian geometric motifs and motion, respecting reduced-motion settings. Preserve responsive desktop/tablet/mobile layouts, especially Safari on iPad.
-- theme.json is the configurable design-token source. On 2026-11-29 the owner supplied assets_uploaded/background-theme.jpeg as the reference for the site's future main theme. Use it during the frontend review.
+- theme.json is the configurable design-token source. On 2026-11-29 the owner supplied assets_uploaded/background-theme.jpeg as the reference for the site's future main theme. The sampled colors apply across the interface. On 2026-11-30 the owner supplied crimson-scroll-desktop.webp and crimson-scroll-mobile.webp as seamless, vertically scrolling backgrounds. The JPEG remains the palette reference.
 - Maintain editable category labels and interface copy via an owner-only content editor, persisted centrally. content.json is default configuration, not authoritative shared runtime state. Keep new user-facing copy centralized where practical.
 - Use genuine user-supplied photographs when available; do not fabricate final gallery content. Any test/seed images must be confined to development or explicitly approved.
 

@@ -13,7 +13,7 @@ if [[ ! -d "$target" ]]; then
     trap 'if [[ -n "${stage:-}" ]]; then rm -r -- "$stage"; fi' EXIT
     git archive "$revision" backend content.json pyproject.toml uv.lock | tar -x -C "$stage"
     mkdir "$stage/public"
-    git archive "$revision" index.html styles.css theme.json app.js api.js assets_uploaded/background-theme.jpeg | tar -x -C "$stage/public"
+    git archive "$revision" index.html styles.css theme.json app.js api.js assets_uploaded/crimson-scroll-desktop.webp assets_uploaded/crimson-scroll-mobile.webp | tar -x -C "$stage/public"
     "${UV_BIN:-uv}" sync --directory "$stage" --locked --no-dev --no-install-project --python /usr/bin/python3 --link-mode copy
     chmod 0755 "$stage"
     mv -T "$stage" "$target"

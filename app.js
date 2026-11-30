@@ -33,7 +33,6 @@ function entry(){let words=store.content.title.split(/\s+/),last=words.pop()||''
      <button class="role-card" data-action="auth" data-role="friend"><span class="role-name">${safe(store.content.entryFriend)}</span><span class="arrow">↗</span></button>
      <button class="role-card" data-action="auth" data-role="visitor"><span class="role-name">${safe(store.content.entryVisitor)}</span><span class="arrow">↗</span></button>
     </div></div><div class="entry-foot">✦ &nbsp; ${safe(store.content.title)}</div></section>
-  <section class="entry-visual" aria-hidden="true"><div class="ornament"></div><div class="arch"></div><div class="visual-corner"><span class="motif"></span></div></section>
 </main>`}
 function gallery(){let e=edition();return `<div class="shell"><header class="nav"><div class="wordmark">${safe(store.content.title)}</div><div class="nav-right">
   <span class="role-pill">${session.role==='owner'?'Owner':session.role==='friend'?safe(session.name||'Friend'):safe(session.name)}</span>

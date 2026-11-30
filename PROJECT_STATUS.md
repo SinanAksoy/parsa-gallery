@@ -80,3 +80,7 @@ The owner approved public trials on the new domain with the legacy site as fallb
 
 - Visitor slice `6bc8a81` went live behind Caddy with a trusted Let's Encrypt certificate. Fresh Chromium contexts at 1440×900 and 820×1180 verified named entry, the empty timeline, session persistence after refresh and sign-out. HTTPS www redirected to the apex and the public health endpoint returned HTTP 200.
 - The next increment connects the owner editor and content settings. Isolated Chromium checks with generated private fixtures passed for incomplete-draft resume, 10/5/5 uploads, publish, visitor photo detail, and cancel/confirm on replacement and deletion.
+
+### Responsive scrolling backgrounds — 2026-11-30
+
+The owner supplied separate desktop (1672×941) and mobile (898×1752) WebP tiles. Both are served from the same origin. The background tracks the document vertically and the scrollable dialogs use local attachment. The public asset bundle now excludes the previous JPEG background. In an isolated Chromium browser, screenshot strips on both breakpoints changed on a partial scroll and matched exactly after one scaled tile. The editor and visitor workflow checks passed with the replacement artwork.

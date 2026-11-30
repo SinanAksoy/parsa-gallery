@@ -35,7 +35,8 @@ def main():
         image = data / "fixture.png"
         Image.new("RGB", (32, 24), (33, 90, 155)).save(image)
         app = create_app(data)
-        for asset in ("index.html", "api.js", "app.js", "styles.css", "theme.json", "assets_uploaded/background-theme.jpeg"):
+        for asset in ("index.html", "api.js", "app.js", "styles.css", "theme.json", "assets_uploaded/crimson-scroll-desktop.webp",
+                      "assets_uploaded/crimson-scroll-mobile.webp"):
             app.add_api_route("/" if asset == "index.html" else "/" + asset, static(asset), methods=["GET"])
         sock.bind(("127.0.0.1", 0))
         sock.listen()
