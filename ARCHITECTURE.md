@@ -8,28 +8,17 @@ Use GitHub as source control, not as production hosting. Keep existing main/GitH
 ## Components
 - Native Linux, no Docker initially. uv manages the Python environment and reproducible dependency lock.
 - Caddy terminates HTTPS and reverse-proxies to a loopback-only FastAPI/Uvicorn process. Serve static frontend on the same origin. No public development API port. The owner selected parsa-rahbari.com as the canonical hostname on 2026-11-29, with www redirecting to the apex. Both resolve to the Droplet. Verify trusted HTTPS on both names before accepting real credentials.
-- FastAPI provides REST endpoints for sessions, gallery read/write, photo uploads, comments, tags, owner content and operational health. Reuse root HTML/CSS/JS initially; replace the cloud.js Supabase adapter with a same-origin backend adapter. Preserve the UI contracts or document changes. Remove SDK/CDN/config dependencies from the self-hosted runtime; self-host necessary UI assets where practicable.
+- FastAPI provides REST endpoints for sessions, gallery read/write, photo uploads, comments, tags, owner content and operational health. The root HTML, CSS and JavaScript use api.js for same-origin requests. Fonts and background tiles are served locally. GET /api/entry returns only the editable title and three entry labels before authentication.
 - SQLite using SQLAlchemy 2.x and schema migrations (e.g. Alembic). Enable foreign keys on every connection; use WAL, short transactions, busy timeout. A single Uvicorn worker is appropriate initially. No external PostgreSQL/Redis required.
 - Pillow generates optimized WebP display images and thumbnails; optional original retention is a proposed default, subject to disk usage and privacy. Strip EXIF/location metadata from public derivatives. Validate actual image bytes; reject invalid content and decompression bombs; cap bytes and decoded dimensions; use random server-generated IDs rather than client filenames. Do not expose originals or drafts by default.
 - Argon2id password hashing; no plaintext stored passwords. Server-side opaque sessions in SQLite (store token hashes), expiration/revocation and secure HttpOnly SameSite cookies. Rotate at login; secure cookies for HTTPS. Enforce CSRF for mutations (including upload), rate limits on login and visitor comments, input limits, and role/ownership checks. Visitors get name-only guest sessions. No public registration. Keep account provisioning CLI private; creds.json is optional one-time input, outside the repo with restrictive permissions.
 - Native systemd service with dedicated unprivileged runtime identity. Logs via journald; bounded logs and disk monitoring. Development user parsa is distinct from service identity where practical. Avoid running Codex or app as root.
 
-## Paths (proposed; adapt to repository without unnecessary churn)
-Development: ~/projects/parsa-gallery, self-hosted branch. Keep the original frontend until migration is tested. Proposed eventual layout:
+## Public trial layout
 
-    /opt/parsa-gallery/            # deployed code, not writable by runtime
-      frontend/                   # index.html, app.js, styles.css, theme.json, content.json
-      backend/                    # FastAPI, auth, DB, migrations, routes
-      pyproject.toml
-      uv.lock
-      tests/
-    /var/lib/parsa-gallery/        # persistent, restricted runtime data
-      gallery.db
-      images/originals/
-      images/display/
-      images/thumbs/
-    /etc/parsa-gallery/            # private deployment config / provisioning input
-    /var/backups/parsa-gallery/    # local staging for verified backups
+Development uses ~/projects/parsa-gallery on self-hosted. The public trial deploys a committed revision to /opt/parsa-gallery/releases/{commit} with its own locked Python environment. Caddy serves only its public/ directory, containing the allowlisted HTML, JavaScript, CSS, theme tokens, fonts and two WebP backgrounds. API and media requests proxy to 127.0.0.1:8766. The current symlink selects a release. A systemd path unit restarts the dedicated API service after activation. Uvicorn trusts forwarded addresses from the loopback proxy only.
+
+The system service creates /var/lib/parsa-gallery with mode 0700 owned by parsa-gallery. It holds gallery.db and private images/ derivatives independently of code updates. Caddy manages the apex and www certificates; www redirects to the apex with the request URI. Backup destination and recovery procedures remain Phase 5 work.
 
 Never mount all of /var/lib as static content. Serve media by ID through access-controlled routing or equivalent: public derivatives only for published photos/attachments, private access for owner drafts. Do not commit persistent data or secrets. Provide placeholders and ignore patterns as needed.
 

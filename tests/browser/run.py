@@ -38,6 +38,8 @@ def main():
         for asset in ("index.html", "api.js", "app.js", "styles.css", "theme.json", "assets_uploaded/crimson-scroll-desktop.webp",
                       "assets_uploaded/crimson-scroll-mobile.webp"):
             app.add_api_route("/" if asset == "index.html" else "/" + asset, static(asset), methods=["GET"])
+        for font in (ROOT / "fonts").glob("*.woff2"):
+            app.add_api_route("/fonts/" + font.name, static("fonts/" + font.name), methods=["GET"])
         sock.bind(("127.0.0.1", 0))
         sock.listen()
         server = uvicorn.Server(uvicorn.Config(app, access_log=False, log_level="warning", proxy_headers=False))

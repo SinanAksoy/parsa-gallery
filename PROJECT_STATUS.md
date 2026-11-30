@@ -1,22 +1,20 @@
 # Project status and handoff
 
-Last handoff: 2026-11-29.
+Last handoff: 2026-11-30.
 
 ## Current state
 
-The native backend implements Phase 3 social permissions and editable content on top of the verified Phase 2 edition and media lifecycle. The root frontend remains the legacy reference. Production deployment, browser integration and data migration are pending.
-
-The owner selected the Droplet implementation as the shared foundation on 2026-11-29. The local merge preserves the former GitHub tip `fd08689` in history and carries forward the numbered SQL migrations, session API and edition lifecycle from the Droplet. The old GitHub Alembic schema was used only in disposable verification.
+The public trial is live at https://parsa-rahbari.com/ on the Droplet. The vanilla frontend uses the Phase 3 API for sessions, editions, media, comments, tags, attachments and copy. Caddy serves the revision's public assets and proxies to the loopback-only systemd service. The production database and media are under /var/lib/parsa-gallery, separate from the checkout. The gallery was released empty; public edition photographs must come from the owner. GitHub Pages and Supabase remain the fallback.
 
 ## Next action
 
-Phase 4 public trials are authorized. Publish the visitor frontend as soon as verified, followed by owner and friend workflows. Use only owner-approved public photographs. The owner registered the production domain parsa-rahbari.com. The apex and www DNS checks are complete. Bring the Caddy/systemd/HTTPS trial setup into Phase 4. The broader production-readiness and restore checks remain in Phase 5.
+Review the trial in a real desktop browser and on iPad Safari. The README gives the private owner provisioning command and the click-through for publishing the first approved 10/5/5 edition. Phase 5 retains backup, restore, monitoring and recovery verification. Final migration and fallback retirement require separate authorization.
 
 ## Open decisions
-- Final gallery photographs and visual approval of the theme during frontend integration.
-- Initial Caddy/systemd deployment, HTTPS verification, backup destination and migration scope.
-- Production comment moderation needs an owner decision: immediate publication with owner removal, or review before publication? Define who may hide or remove a comment. The development API currently publishes eligible comments immediately.
-- Account provisioning/reset strategy for existing Supabase friends.
+
+- Owner approval of the visual treatment and which photographs to publish.
+- Backup destination, migration scope and the account reset process.
+- Production moderation. Eligible comments currently appear immediately. The owner still needs to decide whether to require prior review and who can remove comments.
 
 ## Session log
 - 2026-11-29: Handoff baseline documented. Subsequent agents should append dated, concise implementation/test entries and identify unresolved blockers. Never include credentials or private personal data.
@@ -84,3 +82,10 @@ The owner approved public trials on the new domain with the legacy site as fallb
 ### Responsive scrolling backgrounds — 2026-11-30
 
 The owner supplied separate desktop (1672×941) and mobile (898×1752) WebP tiles. Both are served from the same origin. The background tracks the document vertically and the scrollable dialogs use local attachment. The public asset bundle now excludes the previous JPEG background. In an isolated Chromium browser, screenshot strips on both breakpoints changed on a partial scroll and matched exactly after one scaled tile. The editor and visitor workflow checks passed with the replacement artwork.
+
+### Owner and friend frontend integration — 2026-11-30
+
+- The native editor and copy settings shipped at `6e7c5f2`. Responsive WebP backgrounds shipped at `bd1356b`. Checked their actual HTTPS responses and computed CSS at desktop (1440×900), portrait tablet (820×1180) and phone (390×844) widths. The archived JPEG serves only as palette reference. The three sampled interface colors are #090806, #D11D20 and #91ABBC.
+- Integrated per-photo permissions for commenting, friend uploads, tagging and toggles. Themed confirmation dialogs explain removal of related data before historical replacement or deletion. A published photo's URL fragment restores its detail view after refresh using the authenticated gallery response.
+- Removed the self-hosted Supabase adapter, cloud configuration and diagnostics. Browser assets, fonts, theme and editions now use the same origin. The public bundle uses an explicit allowlist. The backend returns only the editable title and three entry labels before authentication.
+- Disposable Chromium checks on desktop and iPad-sized viewports exercised real owner/friend/visitor sessions, tag creation/editing, allowed and denied comment controls, tagged-friend attachment and quota feedback, comment toggle, content settings, draft resume, 20-slot publication, photo-detail refresh and cancellation/confirmation of replacement/deletion. No edition fixture or privileged test account was deployed.

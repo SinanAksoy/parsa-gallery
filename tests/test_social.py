@@ -203,6 +203,11 @@ def test_owner_content_persists_atomically(owner, tmp_path):
     edits = {"categories": {"friends": "People"}, "title": "Journal", "footer": "",
              "entryOwner": "Publisher", "entryFriend": "Friends", "entryVisitor": "Guest"}
     assert owner.patch("/api/content", json=edits).status_code == 204
+    with TestClient(create_app(tmp_path), base_url=BASE) as anonymous:
+        assert anonymous.get("/api/entry").json() == {
+            k: edits[k] for k in ("title", "entryOwner", "entryFriend", "entryVisitor")
+        }
+        assert anonymous.get("/api/content").status_code == 401
     expected = owner.get("/api/content").json()
     assert expected == {**edits, "categories": {"friends": "People", "interactions": "Interactions",
                                                 "everything": "Everything else"}}

@@ -9,6 +9,7 @@ const errors = [];
 async function open(viewport) {
   const context = await browser.newContext({viewport, hasTouch:viewport.width === 820});
   const page = await context.newPage();
+  page.setDefaultTimeout(15000);
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(TEST_URL);
   return page;
@@ -65,13 +66,13 @@ async function checkScrollingArt(page, mobile) {
   await page.setViewportSize(prior);
 }
 async function confirmAction(page, accept, action) {
-  const dialog = page.waitForEvent('dialog').then(async d => {
-    assert.match(d.message(), /tags/i);
-    assert.match(d.message(), /comments/i);
-    assert.match(d.message(), /attachments/i);
-    await (accept ? d.accept() : d.dismiss());
-  });
-  await Promise.all([dialog, action()]);
+  await action();
+  const dialog = page.locator('dialog[open]');
+  await dialog.waitFor();
+  assert.match(await dialog.innerText(), /tags/i);
+  assert.match(await dialog.innerText(), /comments/i);
+  assert.match(await dialog.innerText(), /attachments/i);
+  await dialog.getByRole('button').nth(accept ? 1 : 0).click();
   await ready(page);
 }
 try {
@@ -106,8 +107,57 @@ try {
   await fits(visitor);
   assert(await visitor.locator('.editor-preview').evaluate(img=>img.complete && img.naturalWidth>0));
   await visitor.reload();
+  await visitor.getByRole('heading',{name:'Photograph 01'}).waitFor();
+  await visitor.getByRole('button',{name:'Close',exact:true}).click();
   await visitor.getByText('Reviewer',{exact:true}).waitFor();
   await fits(visitor);
+  await owner.getByRole('button',{name:'Open Portraits photograph 1',exact:true}).click();
+  await owner.getByRole('button',{name:'Edit photograph'}).click();
+  await owner.getByLabel('Friend name').fill('Friend');
+  await owner.getByLabel('Private email').fill('friend@example.test');
+  await owner.getByRole('button',{name:'Add friend'}).click();
+  await owner.getByRole('button',{name:'Edit tag'}).click();
+  await owner.getByLabel('Friend name').fill('Tagged friend');
+  await owner.getByRole('button',{name:'Save tag'}).click();
+  await owner.getByRole('dialog').getByText('Tagged friend',{exact:true}).waitFor();
+  const friend = await open({width:820,height:1180});
+  await signIn(friend,'friend');
+  await friend.getByRole('button',{name:'Open Portraits photograph 2',exact:true}).click();
+  assert.equal(await friend.locator('#comment-form, #friend-image').count(),0);
+  await friend.getByRole('button',{name:'Close',exact:true}).click();
+  await friend.getByRole('button',{name:'Open Portraits photograph 1',exact:true}).click();
+  await friend.getByRole('dialog').getByText('Tagged friend',{exact:true}).waitFor();
+  assert(!await friend.getByRole('dialog').innerText().then(s=>s.includes('friend@example.test')));
+  await friend.getByLabel('Add a comment').fill('From the tagged friend');
+  await friend.getByRole('button',{name:'Post comment'}).click();
+  await ready(friend);
+  await upload(friend,friend.locator('#friend-image'));
+  await friend.getByRole('img',{name:'Shared by Friend'}).waitFor();
+  assert.equal(await friend.locator('#friend-image').count(),0);
+  await fits(friend);
+  await visitor.reload();
+  await visitor.getByRole('button',{name:'Open Portraits photograph 1',exact:true}).click();
+  await visitor.getByText('From the tagged friend').waitFor();
+  assert.equal(await visitor.locator('#comment-form, #friend-image').count(),0);
+  await visitor.getByRole('button',{name:'Close',exact:true}).click();
+  await visitor.getByRole('tab',{name:/Interactions/}).click();
+  await visitor.getByRole('button',{name:'Open Interactions photograph 1',exact:true}).click();
+  await visitor.getByLabel('Add a comment').fill('Visitor comment');
+  await visitor.getByRole('button',{name:'Post comment'}).click();
+  await visitor.getByText('Visitor comment',{exact:true}).waitFor();
+  await visitor.getByRole('button',{name:'Close',exact:true}).click();
+  await owner.getByRole('button',{name:'Done'}).click();
+  await owner.getByRole('button',{name:'Close',exact:true}).click();
+  await owner.getByRole('tab',{name:/Everything else/}).click();
+  await owner.getByRole('button',{name:'Open Everything else photograph 1',exact:true}).click();
+  await owner.getByLabel('Enable comments').uncheck();
+  await ready(owner);
+  await visitor.reload();
+  await visitor.getByRole('tab',{name:/Everything else/}).click();
+  await visitor.getByRole('button',{name:'Open Everything else photograph 1',exact:true}).click();
+  await visitor.getByText('Comments are unavailable').waitFor();
+  await owner.getByRole('button',{name:'Close',exact:true}).click();
+  await owner.getByRole('tab',{name:/Portraits/}).click();
   await owner.getByRole('button',{name:'Open Portraits photograph 1',exact:true}).click();
   await owner.getByRole('button',{name:'Edit photograph'}).click();
   await confirmAction(owner,false,()=>owner.locator('#replace-image').setInputFiles(TEST_IMAGE));
@@ -118,7 +168,7 @@ try {
   await confirmAction(owner,true,()=>owner.getByRole('button',{name:'Delete edition'}).click());
   await owner.getByRole('heading',{name:'No published editions yet.'}).waitFor();
   assert.deepEqual(errors,[]);
-  console.log('Passed: content, draft resume, 10/5/5 uploads and publish, iPad-sized visitor detail, refresh, replace and delete confirmations.');
+  console.log('Passed: responsive seamless backgrounds, owner publishing and settings, visitor and friend permissions, tags, comments, attachment, toggle, refresh and destructive confirmations.');
 } finally {
   await browser.close();
 }
